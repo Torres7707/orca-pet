@@ -9,6 +9,7 @@ struct CatView: View {
     let frameInterval: TimeInterval?
 
     var body: some View {
+        // When paused the interval is never used; 1 is only a placeholder.
         TimelineView(.animation(minimumInterval: frameInterval ?? 1, paused: frameInterval == nil)) { context in
             CatDrawing(mood: mood, time: context.date.timeIntervalSinceReferenceDate)
         }

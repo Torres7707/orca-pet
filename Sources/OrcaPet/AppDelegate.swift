@@ -8,8 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var panel: PetPanel?
     private var model: PetModel?
-    private var screensAsleep = false
-    private var sessionInactive = false
+    /// Notification observers, removed when the app quits.
+    private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = PetModel(client: OrcaClient(runner: LocatingCommandRunner()))
@@ -36,49 +36,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = PetPanel(content: container)
         panel.setFrameOrigin(initialOrigin())
         panel.orderFrontRegardless()
-        model.start()
+        // A login item often starts on the lock screen, before any session
+        // notification, so read the session state now.
+        model.start(power: PowerState(sessionInfo: CGSessionCopyCurrentDictionary() as? [String: Any]))
         self.panel = panel
         self.model = model
 
         // Stop redrawing while the cat is covered or on another Space.
-        NotificationCenter.default.addObserver(
-            forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main
-        ) { [weak panel, weak model] _ in
-            MainActor.assumeIsolated {
-                guard let panel, let model else { return }
-                model.setVisible(panel.occlusionState.contains(.visible))
-            }
+        observe(NotificationCenter.default, NSWindow.didChangeOcclusionStateNotification, object: panel) { [weak panel, weak model] in
+            guard let panel, let model else { return }
+            model.setVisible(panel.occlusionState.contains(.visible))
         }
         // The panel may already be covered before the first notification.
         model.setVisible(panel.occlusionState.contains(.visible))
 
-        // Poll slowly while the screens sleep or the session is locked. The
-        // screens can wake on the lock screen, so wait for both to come back.
+        // Poll slowly while the screens sleep or the session is locked.
         let workspace = NSWorkspace.shared.notificationCenter
-        for (name, update) in [
-            (NSWorkspace.screensDidSleepNotification, { (d: AppDelegate) in d.screensAsleep = true }),
-            (NSWorkspace.screensDidWakeNotification, { (d: AppDelegate) in d.screensAsleep = false }),
-            (NSWorkspace.sessionDidResignActiveNotification, { (d: AppDelegate) in d.sessionInactive = true }),
-            (NSWorkspace.sessionDidBecomeActiveNotification, { (d: AppDelegate) in d.sessionInactive = false }),
+        for (name, event) in [
+            (NSWorkspace.screensDidSleepNotification, PowerEvent.screensDidSleep),
+            (NSWorkspace.screensDidWakeNotification, .screensDidWake),
+            (NSWorkspace.sessionDidResignActiveNotification, .sessionDidResignActive),
+            (NSWorkspace.sessionDidBecomeActiveNotification, .sessionDidBecomeActive),
         ] {
-            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let model = self.model else { return }
-                    update(self)
-                    let asleep = self.screensAsleep || self.sessionInactive
-                    Task { await model.setScreenAsleep(asleep) }
-                }
+            observe(workspace, name) { [weak model] in
+                guard let model else { return }
+                Task { await model.handle(event) }
             }
         }
 
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, let panel = self.panel else { return }
-                panel.setFrameOrigin(self.placement(saved: panel.frame.origin))
-            }
+        observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { [weak self] in
+            guard let self, let panel = self.panel else { return }
+            panel.setFrameOrigin(self.placement(saved: panel.frame.origin))
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        for observer in observers {
+            observer.center.removeObserver(observer.token)
+        }
+        observers = []
+        model?.stop()
+    }
+
+    /// Runs `handler` on the main thread for each `name` notification and
+    /// keeps the token so `applicationWillTerminate` can remove it.
+    private func observe(
+        _ center: NotificationCenter,
+        _ name: Notification.Name,
+        object: AnyObject? = nil,
+        _ handler: @escaping @MainActor () -> Void
+    ) {
+        let token = center.addObserver(forName: name, object: object, queue: .main) { _ in
+            MainActor.assumeIsolated { handler() }
+        }
+        observers.append((center, token))
     }
 
     private func initialOrigin() -> NSPoint {

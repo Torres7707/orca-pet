@@ -11,14 +11,17 @@ public final class PetModel: ObservableObject {
 
     private let client: OrcaClient
     private var isRefreshing = false
-    private var timer: Timer?
-    private var isScreenAsleep = false
+    private var timer: PollTimer?
+    private var power = PowerState()
 
-    static let awakePollInterval: TimeInterval = 3
-    static let asleepPollInterval: TimeInterval = 30
+    static let activePollInterval: TimeInterval = 3
+    static let idlePollInterval: TimeInterval = 30
 
-    public init(client: OrcaClient) {
+    private let scheduler: PollScheduler
+
+    public init(client: OrcaClient, scheduler: PollScheduler = RunLoopPollScheduler()) {
         self.client = client
+        self.scheduler = scheduler
     }
 
     /// Polls Orca once. Returns at once if a poll is already running.
@@ -52,19 +55,21 @@ public final class PetModel: ObservableObject {
         isVisible = visible
     }
 
-    /// Seconds between polls: slower while the screen sleeps or the session
+    /// Seconds between polls: slower while the screens sleep or the session
     /// is locked, since nobody can see the cat then.
     public var pollInterval: TimeInterval {
-        isScreenAsleep ? Self.asleepPollInterval : Self.awakePollInterval
+        power.isIdle ? Self.idlePollInterval : Self.activePollInterval
     }
 
-    /// The app calls this when the screens sleep or wake, or the user session
-    /// is locked or unlocked. Waking polls at once so the cat is current.
-    public func setScreenAsleep(_ asleep: Bool) async {
-        guard asleep != isScreenAsleep else { return }
-        isScreenAsleep = asleep
+    /// The app forwards workspace notifications here. Polling slows while the
+    /// screens sleep or the session is inactive, and speeds up only when both
+    /// are back (screens can wake on the lock screen). Coming back polls at once.
+    public func handle(_ event: PowerEvent) async {
+        let wasIdle = power.isIdle
+        power.apply(event)
+        guard power.isIdle != wasIdle else { return }
         if timer != nil { schedule() }
-        if !asleep { await refresh() }
+        if !power.isIdle { await refresh() }
     }
 
     /// Asks Orca to show `agent`. Never sends the agent any input.
@@ -72,23 +77,23 @@ public final class PetModel: ObservableObject {
         await client.show(agent)
     }
 
-    /// Polls now and then every `pollInterval` seconds.
-    public func start() {
+    /// Polls now and then every `pollInterval` seconds. `power` is the state
+    /// at launch, so a login item started on the lock screen polls slowly.
+    public func start(power: PowerState = PowerState()) {
+        self.power = power
         Task { await refresh() }
         schedule()
     }
 
     private func schedule() {
         stop()
-        let timer = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.refresh() }
+        timer = scheduler.every(pollInterval) { [weak self] in
+            Task { await self?.refresh() }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
     public func stop() {
-        timer?.invalidate()
+        timer?.cancel()
         timer = nil
     }
 }
