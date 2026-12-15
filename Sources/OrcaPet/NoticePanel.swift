@@ -10,17 +10,17 @@ final class NoticePanel {
     private static let width: CGFloat = 320
     private static let gap: CGFloat = 4
 
-    private let panel: NSPanel
+    private let panel: BubblePanel
     private let host: NSHostingView<NoticeBubble>
     private weak var pet: NSWindow?
-    private var subscription: AnyCancellable?
+    private var subscriptions: Set<AnyCancellable> = []
 
     init(model: PetModel, pet: NSWindow) {
         self.pet = pet
         host = NSHostingView(rootView: NoticeBubble(text: "", width: Self.width))
         // Size the panel by hand; by default the hosting view resizes its window on its own.
         host.sizingOptions = []
-        panel = NSPanel(
+        panel = BubblePanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 40),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -35,7 +35,11 @@ final class NoticePanel {
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
         panel.contentView = host
-        subscription = model.$notice.sink { [weak self] notice in self?.show(notice) }
+        model.$notice.sink { [weak self] notice in self?.show(notice) }.store(in: &subscriptions)
+        // Dragging the cat moves its window on every mouse move; the bubble follows.
+        NotificationCenter.default.publisher(for: NSWindow.didMoveNotification, object: pet)
+            .sink { [weak self] _ in self?.follow() }
+            .store(in: &subscriptions)
     }
 
     private func show(_ notice: String?) {
@@ -52,6 +56,11 @@ final class NoticePanel {
         panel.orderFrontRegardless()
     }
 
+    private func follow() {
+        guard panel.isVisible, let pet else { return }
+        panel.setFrameOrigin(origin(for: panel.frame.size, beside: pet.frame))
+    }
+
     /// Centred above the cat, or below it when the cat sits at the top, kept on its screen.
     private func origin(for size: NSSize, beside cat: NSRect) -> NSPoint {
         let screen = pet?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? cat
@@ -61,6 +70,12 @@ final class NoticePanel {
         if y + size.height > screen.maxY { y = cat.minY - Self.gap - size.height }
         return NSPoint(x: x, y: y)
     }
+}
+
+/// Like `PetPanel`, never the key or main window, whatever its style.
+private final class BubblePanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }
 
 private struct NoticeBubble: View {

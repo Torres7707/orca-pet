@@ -20,6 +20,8 @@ public final class PetModel: ObservableObject {
     private var timer: PollTimer?
     private var noticeTimer: PollTimer?
     private var snoozeTimer: PollTimer?
+    /// Counts `show(_:)` calls, so a slow answer to an earlier click is dropped.
+    private var showRequest = 0
     private var power = PowerState()
 
     static let activePollInterval: TimeInterval = 3
@@ -133,10 +135,12 @@ public final class PetModel: ObservableObject {
 
     /// Asks Orca to show `agent`. Never sends the agent any input.
     /// If a step fails, `notice` says so for a few seconds, unless the cat was
-    /// snoozed meanwhile. Polling goes on.
+    /// snoozed meanwhile or another agent was chosen since. Polling goes on.
     public func show(_ agent: WaitingAgent) async {
+        showRequest += 1
+        let request = showRequest
         clearNotice()
-        guard let failure = await client.show(agent), !isSnoozed else { return }
+        guard let failure = await client.show(agent), request == showRequest, !isSnoozed else { return }
         notice = failure.message
         // A repeating timer cancelled at its first tick, so the notice needs no second seam.
         noticeTimer = scheduler.every(Self.noticeDuration) { [weak self] in self?.clearNotice() }

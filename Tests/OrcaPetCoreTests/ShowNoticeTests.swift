@@ -5,8 +5,12 @@ import OrcaPetCore
 @MainActor
 final class ShowNoticeTests: XCTestCase {
     private func chatAgent() async throws -> WaitingAgent {
+        try await agent(titled: "Fix login redirect")
+    }
+
+    private func agent(titled title: String) async throws -> WaitingAgent {
         let agents = try await OrcaClient(runner: FakeRunner(["agent list": .fixture("agent-list")])).waitingAgents()
-        return try XCTUnwrap(agents.first { $0.title == "Fix login redirect" })
+        return try XCTUnwrap(agents.first { $0.title == title })
     }
 
     func testAFailedJumpShowsWhatWentWrong() async throws {
@@ -45,6 +49,30 @@ final class ShowNoticeTests: XCTestCase {
 
         XCTAssertNil(model.notice)
         XCTAssertEqual(scheduler.liveIntervals, [])
+    }
+
+    func testALateResultFromAnEarlierClickDoesNotReplaceTheLaterNotice() async throws {
+        let runner = HoldingRunner(FakeRunner([
+            "worktree activate": .fixture("error"),
+            "terminal list": .failure(OrcaError.timedOut),
+        ]), holding: "worktree activate")
+        let scheduler = FakePollScheduler()
+        let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler)
+        let chat = try await chatAgent()
+        let terminal = try await agent(titled: "Claude Code")
+
+        // The first click waits on a slow Orca while the owner clicks another agent.
+        let firstClick = Task { await model.show(chat) }
+        await waitUntil { runner.isHolding }
+        await model.show(terminal)
+        let laterNotice = "没能切到终端标签 / Couldn't switch to its terminal tab\norca 没有响应 / orca timed out"
+        XCTAssertEqual(model.notice, laterNotice)
+
+        runner.release()
+        await firstClick.value
+
+        XCTAssertEqual(model.notice, laterNotice)
+        XCTAssertEqual(scheduler.liveIntervals, [4], "only the later notice has a timer")
     }
 
     // Snooze and the notice both arm timers through the same PollScheduler.

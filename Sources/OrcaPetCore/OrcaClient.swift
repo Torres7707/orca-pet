@@ -68,7 +68,7 @@ public struct OrcaClient: Sendable {
         case OrcaError.exitStatus(let status): return "orca 退出码 \(status) / orca exited with \(status)"
         case OrcaError.unreadableOutput: return "看不懂 orca 的输出 / Unreadable orca output"
         case is TerminalGone: return "找不到它的终端 / Its terminal is gone"
-        default: return "\(error)"
+        default: return "出错了 / Something went wrong: \(error)"
         }
     }
 
