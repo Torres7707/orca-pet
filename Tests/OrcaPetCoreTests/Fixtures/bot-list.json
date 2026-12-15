@@ -1,0 +1,48 @@
+{
+  "id": "00000000-0000-4000-8000-0000000b0000",
+  "ok": true,
+  "result": {
+    "bots": [
+      {
+        "id": "00000000-0000-4000-8000-0000000b0001",
+        "name": "Mori",
+        "agent": "claude",
+        "paused": false,
+        "linked": [],
+        "specialty": "Helps with chores on this Mac.",
+        "chats": {
+          "count": 3,
+          "home": true
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000b0002",
+        "name": "AIHOT",
+        "agent": "claude",
+        "paused": false,
+        "linked": [],
+        "specialty": "Answers questions about AI news.",
+        "chats": {
+          "count": 1,
+          "home": true
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-0000000b0003",
+        "name": "Forge",
+        "agent": "claude",
+        "paused": false,
+        "linked": [],
+        "specialty": "Looks after the owner's code projects.",
+        "chats": {
+          "count": 1,
+          "home": true
+        }
+      }
+    ],
+    "unreachable": []
+  },
+  "_meta": {
+    "runtimeId": "00000000-0000-4000-8000-000000000098"
+  }
+}

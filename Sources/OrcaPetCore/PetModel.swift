@@ -7,6 +7,14 @@ import Foundation
 public final class PetModel: ObservableObject {
     @Published public private(set) var mood: PetMood = .napping
     @Published public private(set) var waiting: [WaitingAgent] = []
+    /// The bots' Needs you items the owner hasn't snoozed, waiting longest first.
+    @Published public private(set) var botItems: [BotItem] = []
+    /// Bots whose items the last poll could not read, by name.
+    @Published public private(set) var unreadBots: [String] = []
+    /// Whether the last bot read could not get `orca bot list`; `botItems`
+    /// and `unreadBots` are then from the last good read, for at most
+    /// `botListGrace` seconds after it.
+    @Published public private(set) var botListUnread = false
     @Published public private(set) var isVisible = true
     /// A short message to show near the cat, or nil.
     @Published public private(set) var notice: String?
@@ -17,6 +25,18 @@ public final class PetModel: ObservableObject {
 
     private let client: OrcaClient
     private var isRefreshing = false
+    /// Whether a bot read is out. Only one runs at a time.
+    private var isReadingBots = false
+    /// Bumped when the cat goes offline. A bot read notes it before it starts,
+    /// so an answer asked for before the cat went offline is dropped, even if
+    /// it arrives after Orca is back.
+    private var botGeneration = 0
+    /// When a bot read last got `orca bot list`, or nil if none has yet.
+    private var lastBotListAt: Date?
+
+    /// Seconds the last bot items are kept while `orca bot list` keeps failing,
+    /// so a stale badge can't keep the cat awake for good.
+    static let botListGrace: TimeInterval = 60
     private var timer: PollTimer?
     private var noticeTimer: PollTimer?
     private var snoozeTimer: PollTimer?
@@ -42,22 +62,62 @@ public final class PetModel: ObservableObject {
         self.now = now
     }
 
-    /// Polls Orca once. Returns at once if a poll is already running or the
-    /// cat is snoozed.
+    /// Polls Orca once: the agents, then the bots. The agents are published
+    /// as soon as `orca agent list` answers. The bots are read apart, one read
+    /// at a time: a slow bot holds back neither the agents nor the next poll,
+    /// and the badge follows when it answers. `refresh()` returns when the
+    /// bot read it started is done, or at once if a poll is already running,
+    /// the cat is snoozed, or another bot read is still out.
     public func refresh() async {
         guard !isRefreshing, !isSnoozed else { return }
         isRefreshing = true
-        defer { isRefreshing = false }
         do {
-            let agents = try await client.waitingAgents()
-            waiting = agents
-            mood = agents.isEmpty ? .napping : .alert(agents.count)
+            waiting = try await client.waitingAgents()
             offlineReason = nil
+            updateMood()
         } catch {
             waiting = []
+            botItems = []
+            unreadBots = []
+            botListUnread = false
+            lastBotListAt = nil
+            botGeneration += 1
             mood = .offline
             offlineReason = OfflineReason(error)
+            isRefreshing = false
+            return
         }
+        isRefreshing = false
+
+        guard !isReadingBots else { return }
+        isReadingBots = true
+        let generation = botGeneration
+        let needs = await client.botNeeds(now: now())
+        isReadingBots = false
+        // The cat went offline meanwhile: this answer is older than what it shows.
+        guard generation == botGeneration else { return }
+        if needs.listUnread {
+            botListUnread = true
+            // Keep the last badge through a few bad answers, but not for good.
+            let fresh = lastBotListAt.map { now().timeIntervalSince($0) <= Self.botListGrace } ?? false
+            if !fresh {
+                botItems = []
+                unreadBots = []
+            }
+        } else {
+            botItems = needs.items
+            unreadBots = needs.unreadBots
+            botListUnread = false
+            lastBotListAt = now()
+        }
+        updateMood()
+    }
+
+    /// The mood from the latest agents and bot items, while Orca answers.
+    private func updateMood() {
+        mood = waiting.isEmpty && botItems.isEmpty
+            ? .napping
+            : .alert(agents: waiting.count, botItems: botItems.count)
     }
 
     /// Seconds between redraws of the cat, or nil when it should not redraw
@@ -137,10 +197,20 @@ public final class PetModel: ObservableObject {
     /// If a step fails, `notice` says so for a few seconds, unless the cat was
     /// snoozed meanwhile or a later `show` call started since. Polling goes on.
     public func show(_ agent: WaitingAgent) async {
+        await showing { await self.client.show(agent) }
+    }
+
+    /// Asks Orca to show the chat of a bot's Needs you item, with the same
+    /// notice rules as an agent. Never answers or changes the item.
+    public func show(_ item: BotItem) async {
+        await showing { await self.client.show(item) }
+    }
+
+    private func showing(_ jump: () async -> ShowFailure?) async {
         showRequest += 1
         let request = showRequest
         clearNotice()
-        guard let failure = await client.show(agent), request == showRequest, !isSnoozed else { return }
+        guard let failure = await jump(), request == showRequest, !isSnoozed else { return }
         notice = failure.message
         // A repeating timer cancelled at its first tick, so the notice needs no second seam.
         noticeTimer = scheduler.every(Self.noticeDuration) { [weak self] in self?.clearNotice() }

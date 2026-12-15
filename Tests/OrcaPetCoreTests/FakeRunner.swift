@@ -16,13 +16,21 @@ final class FakeRunner: CommandRunner, @unchecked Sendable {
     private var replies: [String: Reply]
     private var calls: [[String]] = []
 
-    /// `replies` is keyed by the subcommand, e.g. "agent list" or "terminal switch".
+    /// `replies` is keyed by the subcommand, e.g. "agent list" or "terminal switch",
+    /// or by more of the command, e.g. "bot item list --bot <id>"; the longest
+    /// key that starts the command wins.
     init(_ replies: [String: Reply] = [:]) {
         self.replies = replies
     }
 
     var received: [[String]] {
         lock.withLock { calls }
+    }
+
+    /// How many polls it saw: calls to `agent list`. A poll also asks the
+    /// bots, so this differs from `received.count`.
+    var polls: Int {
+        received.filter { $0.prefix(2) == ["agent", "list"] }.count
     }
 
     func set(_ subcommand: String, _ reply: Reply) {
@@ -32,7 +40,11 @@ final class FakeRunner: CommandRunner, @unchecked Sendable {
     func run(_ arguments: [String]) async throws -> Data {
         let reply: Reply? = lock.withLock {
             calls.append(arguments)
-            return replies[arguments.prefix(2).joined(separator: " ")]
+            let command = arguments.joined(separator: " ")
+            return replies
+                .filter { command == $0.key || command.hasPrefix($0.key + " ") }
+                .max { $0.key.count < $1.key.count }?
+                .value
         }
         switch reply {
         case .fixture(let name)?:

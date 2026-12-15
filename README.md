@@ -4,9 +4,9 @@
 
 An orange tabby desktop pet for macOS that tells you which Orca agents are waiting for you.
 
-| 打盹：没人在等 / Napping | 举牌：3 个在等 / 3 waiting | 连不上 Orca / Offline |
-| :---: | :---: | :---: |
-| <img src="docs/images/cat-napping.png" width="140" alt="打盹的橘猫"> | <img src="docs/images/cat-alert.png" width="140" alt="举着数字 3 的橘猫"> | <img src="docs/images/cat-offline.png" width="140" alt="灰色、举着问号的橘猫"> |
+| 打盹：没人在等 / Napping | 举牌：3 个在等 / 3 waiting | 只有 bot 事项 / Only bot items | 连不上 Orca / Offline |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/cat-napping.png" width="140" alt="打盹的橘猫"> | <img src="docs/images/cat-alert.png" width="140" alt="举着数字 3 的橘猫"> | <img src="docs/images/cat-alert-bots.png" width="140" alt="举着数字 0、牌角有蓝色圆标 2 的橘猫"> | <img src="docs/images/cat-offline.png" width="140" alt="灰色、举着问号的橘猫"> |
 
 ## 中文
 
@@ -15,6 +15,7 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
 - 每 3 秒读一次 `orca agent list --json`。状态是 `blocked` 或 `waiting` 的 agent 算作“在等你”。
 - 没有 agent 在等：橘猫闭眼打盹。
 - 有 agent 在等：橘猫睁眼，举起写着数量的牌子并蹦跳。
+- 每次读状态时也读各个 bot 的“Needs you”事项（`orca bot list --json`，再对每个 bot 读 `orca bot item list --bot <id> --status needs-you --json`），你暂停（snooze）中的事项不算。事项数显示在牌子右上角的蓝色小圆标里，牌子上的数仍然只算 agent；只有 bot 事项时橘猫也会醒，牌子写 0、角上带圆标。某个 bot 读不到或很慢时，agent 部分照常、不等它，橘猫不变灰，菜单里会写出读不到哪个 bot；整个 bot 列表读不到时，圆标保留上一次的数最多 60 秒，之后消失，菜单里会注明读不到。
 - 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。这时左键点它，菜单会写出原因和下一步：
   - 找不到 `orca` 命令：把 Orca 装进“应用程序”。“查找过的位置”子菜单写出查过 `PATH` 里的几个目录，再列出固定位置（主目录写成 `~`），不列出 `PATH` 的具体内容，截图也不会带出你的环境；
   - 找到了 `orca` 但启动不了（不是可执行程序、架构不对等）：重新安装 Orca；
@@ -28,6 +29,7 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
   - 文件夹工作区里的 agent：只把 Orca 窗口带到前面。
   - 最后都会把 Orca 主窗口带到前面。
   - 如果切终端标签或打开 worktree 没成功（比如找不到它的终端），橘猫头上会冒出一条提示，写明哪一步没成功和原因，几秒后自己消失；Orca 仍会被带到前面，橘猫照常每 3 秒读一次状态。
+- agent 下面是“bot 需要你”一栏，每个事项一行，带对话气泡图标，写“bot 名：事项标题”，下面一行小字写“→ bot 对话”和 bot 问你的问题。选中一行会在那个 bot 的标签栏里打开事项所在的对话并切过去（`orca bot chats open <对话 id> --bot <bot id> --focus`），再把 Orca 带到前面；打不开时同样冒出提示。橘猫只打开对话，不会替你回答或改动事项。
 - **右键点击**：“登录时启动”开关、“暂停 30 分钟”、“暂停 1 小时”和“退出”。暂停期间橘猫隐藏、不再轮询，菜单栏会出现一个小图标，显示剩余时间和“恢复”。重启应用后不再暂停。
 - **拖动**：把橘猫拖到任意位置，下次启动还在那里。
 
@@ -56,14 +58,14 @@ scripts/build-app.sh --install   # 构建并复制到 /Applications，然后启�
 
 - Orca CLI 目前没有“聚焦某个聊天标签页”的命令，所以聊天 agent 只能打开到它所在的 worktree，需要你再点一下那个聊天标签。
 - 文件夹工作区目前不能从 CLI 打开，只能把 Orca 带到前面。
-- 只统计本机 Orca 的 agent，不包括远程主机，也不包括 bot 的“Needs you”条目。
+- 只统计本机 Orca 的 agent 和 bot，不包括远程主机。
 
 ### 开发
 
 ```sh
 swift build
 swift test                        # 单元测试，使用 Tests/OrcaPetCoreTests/Fixtures 里的脱敏样本
-ORCA_PET_LIVE=1 swift test        # 额外跑一个只读的真实 orca CLI 测试
+ORCA_PET_LIVE=1 swift test        # 额外跑只读的真实 orca CLI 测试（agent 和 bot）
 scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
 ```
 
@@ -76,6 +78,7 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
 - Polls `orca agent list --json` every 3 seconds. Agents in state `blocked` or `waiting` count as waiting for you.
 - Nothing waiting: the cat naps.
 - Agents waiting: the cat wakes up, holds up a sign with the count and bounces.
+- Each poll also reads the bots' "Needs you" items (`orca bot list --json`, then `orca bot item list --bot <id> --status needs-you --json` per bot), leaving out items you snoozed. Their count is in a small blue badge on the sign's top-right corner; the sign itself still counts only agents. With only bot items the cat wakes too, showing 0 and the badge. If one bot can't be read or is slow, the agent part works as usual without waiting for it, the cat doesn't turn grey, and the menu names that bot. If the bot list itself can't be read, the badge keeps its last count for at most 60 s and then goes, and the menu says the list couldn't be read.
 - `orca` missing or Orca not running: the cat turns grey and its sign shows "?". Left-click it and the menu says why and what to do:
   - `orca` not found: put Orca in Applications. The "Searched paths" submenu says how many `PATH` directories it tried, then lists the fixed locations with your home directory as `~`. It never lists `PATH` itself, so a screenshot doesn't show your environment;
   - `orca` found but it won't start (not a program, wrong architecture and so on): reinstall Orca;
@@ -88,6 +91,7 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
   - chat agent in a git worktree: opens that worktree;
   - agent in a folder workspace: only brings Orca forward.
   - Every choice ends by bringing Orca's main window to the front.
+- Under the agents, a "Bots need you" section has one row per item, with a speech-bubble icon: "bot name：item title", and below it "→ bot chat" and the bot's question. Choosing one opens the item's chat as the active tab in that bot's tab bar (`orca bot chats open <chat id> --bot <bot id> --focus`), then brings Orca forward; if that fails, a notice says so. The pet only opens the chat; it never answers or changes the item.
   - If switching the terminal tab or opening the worktree fails (for example, its terminal is gone), a bubble above the cat says which step failed and why, then disappears after a few seconds. Orca still comes forward and the cat keeps reading status every 3 seconds.
 - **Right-click**: "Launch at login" toggle, "Snooze 30 min", "Snooze 1 hour" and "Quit". While snoozed the cat is hidden and stops polling; a small menu bar icon shows the time left and "Resume". Restarting the app ends the snooze.
 - **Drag**: move the cat anywhere; it stays there across launches.
@@ -117,14 +121,14 @@ Build without installing: `scripts/build-app.sh` writes `build/OrcaPet.app`. Dur
 
 - The Orca CLI has no command to focus one chat tab yet, so for a chat agent the pet opens its worktree and you click the chat tab.
 - Folder workspaces can't be opened from the CLI yet; the pet only brings Orca forward.
-- Only agents on this Mac's Orca are counted: no remote hosts and no bot "Needs you" items.
+- Only agents and bots on this Mac's Orca are counted: no remote hosts.
 
 ### Development
 
 ```sh
 swift build
 swift test                        # unit tests against anonymised fixtures
-ORCA_PET_LIVE=1 swift test        # also runs a read-only test against the real orca CLI
+ORCA_PET_LIVE=1 swift test        # also runs read-only tests against the real orca CLI (agents and bots)
 scripts/snapshot.sh               # re-renders the cat images in docs/images
 ```
 

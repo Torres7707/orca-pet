@@ -14,7 +14,7 @@ final class PetAnimationTests: XCTestCase {
     func testHiddenCatDoesNotRedraw() async {
         let model = PetModel(client: OrcaClient(runner: FakeRunner(["agent list": .fixture("agent-list")])))
         await model.refresh()
-        XCTAssertEqual(model.mood, .alert(3))
+        XCTAssertEqual(model.mood, .alert(agents: 3, botItems: 0))
 
         model.setVisible(false)
 

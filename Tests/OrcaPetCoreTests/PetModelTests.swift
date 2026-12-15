@@ -13,7 +13,7 @@ final class PetModelTests: XCTestCase {
         let model = PetModel(client: OrcaClient(runner: FakeRunner(["agent list": .fixture("agent-list")])))
         await model.refresh()
 
-        XCTAssertEqual(model.mood, .alert(3))
+        XCTAssertEqual(model.mood, .alert(agents: 3, botItems: 0))
         XCTAssertEqual(model.waiting.map(\.title), ["Weekly summary", "Fix login redirect", "Claude Code"])
     }
 
@@ -53,7 +53,7 @@ final class PetModelTests: XCTestCase {
     }
 }
 
-/// Holds `agent list` open until the test calls `open()`.
+/// Holds each `agent list` open until the test calls `open()`.
 private final class GatedRunner: CommandRunner, @unchecked Sendable {
     private let lock = NSLock()
     private var calls = 0
@@ -81,6 +81,10 @@ private final class GatedRunner: CommandRunner, @unchecked Sendable {
     }
 
     func run(_ arguments: [String]) async throws -> Data {
+        // Only polls are held; the bot list the poll asks for next answers "no bots".
+        guard arguments.prefix(2) == ["agent", "list"] else {
+            return Data(#"{"ok": true, "result": {"bots": []}}"#.utf8)
+        }
         await withCheckedContinuation { continuation in
             let waiter = lock.withLock { () -> CheckedContinuation<Void, Never>? in
                 calls += 1

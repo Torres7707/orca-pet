@@ -18,7 +18,7 @@ final class PetSnoozeTests: XCTestCase {
         let scheduler = FakePollScheduler()
         let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler)
         model.start()
-        await waitUntil { runner.received.count >= 1 }
+        await waitUntil { runner.polls >= 1 }
 
         model.snooze(for: 30 * 60)
         await model.handle(.screensDidSleep)
@@ -27,7 +27,7 @@ final class PetSnoozeTests: XCTestCase {
 
         XCTAssertFalse(scheduler.liveIntervals.contains(3), "the 3 s poll timer is cancelled")
         XCTAssertFalse(scheduler.liveIntervals.contains(30), "a power event does not re-arm it")
-        XCTAssertEqual(runner.received.count, 1, "no poll while snoozed")
+        XCTAssertEqual(runner.polls, 1, "no poll while snoozed")
     }
 
     func testResumeShowsTheCatAndPollsAtOnce() async {
@@ -35,14 +35,14 @@ final class PetSnoozeTests: XCTestCase {
         let scheduler = FakePollScheduler()
         let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler)
         model.start()
-        await waitUntil { runner.received.count >= 1 }
+        await waitUntil { runner.polls >= 1 }
         model.snooze(for: 30 * 60)
 
         await model.resume()
 
         XCTAssertFalse(model.isSnoozed)
         XCTAssertEqual(scheduler.liveIntervals, [3])
-        XCTAssertEqual(runner.received.count, 2)
+        XCTAssertEqual(runner.polls, 2)
         XCTAssertEqual(model.frameInterval, 1.0 / 30.0)
     }
 
@@ -51,16 +51,16 @@ final class PetSnoozeTests: XCTestCase {
         let scheduler = FakePollScheduler()
         let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler)
         model.start()
-        await waitUntil { runner.received.count >= 1 }
+        await waitUntil { runner.polls >= 1 }
 
         model.snooze(for: 60 * 60)
         XCTAssertEqual(scheduler.liveIntervals, [3600], "only the end-of-snooze timer runs")
         scheduler.fire()
-        await waitUntil { runner.received.count >= 2 }
+        await waitUntil { runner.polls >= 2 }
 
         XCTAssertFalse(model.isSnoozed)
         XCTAssertEqual(scheduler.liveIntervals, [3], "fires once, then polling is back")
-        XCTAssertEqual(runner.received.count, 2)
+        XCTAssertEqual(runner.polls, 2)
     }
 
     func testTimeLeftCountsWholeMinutesRoundedUp() {
@@ -84,7 +84,7 @@ final class PetSnoozeTests: XCTestCase {
         let scheduler = FakePollScheduler()
         let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler, now: clock.now)
         model.start()
-        await waitUntil { runner.received.count >= 1 }
+        await waitUntil { runner.polls >= 1 }
         model.snooze(for: 30 * 60)
         await model.handle(.screensDidSleep)
 
@@ -93,7 +93,7 @@ final class PetSnoozeTests: XCTestCase {
 
         XCTAssertFalse(model.isSnoozed)
         XCTAssertEqual(scheduler.liveIntervals, [3])
-        XCTAssertEqual(runner.received.count, 2)
+        XCTAssertEqual(runner.polls, 2)
     }
 
     func testWakingDuringTheSnoozeKeepsItSnoozed() async {
@@ -109,7 +109,7 @@ final class PetSnoozeTests: XCTestCase {
 
         XCTAssertTrue(model.isSnoozed)
         XCTAssertEqual(scheduler.liveIntervals, [1800])
-        XCTAssertEqual(runner.received.count, 0)
+        XCTAssertEqual(runner.polls, 0)
     }
 
     func testStoppingWhileSnoozedKeepsTheEndTimerSoTheCatComesBack() async {
@@ -117,7 +117,7 @@ final class PetSnoozeTests: XCTestCase {
         let scheduler = FakePollScheduler()
         let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler)
         model.start()
-        await waitUntil { runner.received.count >= 1 }
+        await waitUntil { runner.polls >= 1 }
         model.snooze(for: 30 * 60)
 
         model.stop()

@@ -43,8 +43,8 @@ final class PetPollingTests: XCTestCase {
         await model.handle(.sessionDidBecomeActive)
 
         XCTAssertEqual(scheduler.liveIntervals, [3])
-        XCTAssertEqual(runner.received.count, 2)
-        XCTAssertEqual(model.mood, .alert(3))
+        XCTAssertEqual(runner.polls, 2)
+        XCTAssertEqual(model.mood, .alert(agents: 3, botItems: 0))
     }
 
     func testScreensWakingOnTheLockScreenKeepPollingSlow() async {
@@ -59,7 +59,7 @@ final class PetPollingTests: XCTestCase {
         await model.handle(.screensDidWake)
 
         XCTAssertEqual(scheduler.liveIntervals, [30])
-        XCTAssertEqual(runner.received.count, 1, "no poll until the session is back")
+        XCTAssertEqual(runner.polls, 1, "no poll until the session is back")
     }
 
     func testEachTickPolls() async {
@@ -70,14 +70,14 @@ final class PetPollingTests: XCTestCase {
         await waitForFirstPoll(runner)
 
         scheduler.fire()
-        await waitUntil { runner.received.count == 2 }
+        await waitUntil { runner.polls == 2 }
 
-        XCTAssertEqual(runner.received.count, 2)
+        XCTAssertEqual(runner.polls, 2)
     }
 
     /// `start()` polls once in a background task; wait for it so later counts are exact.
     private func waitForFirstPoll(_ runner: FakeRunner) async {
-        await waitUntil { runner.received.count >= 1 }
+        await waitUntil { runner.polls >= 1 }
     }
 
     private func waitUntil(_ condition: () -> Bool) async {

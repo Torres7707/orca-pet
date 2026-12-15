@@ -128,7 +128,7 @@ final class OfflineReasonTests: XCTestCase {
         runner.set("agent list", .fixture("agent-list"))
         await model.refresh()
 
-        XCTAssertEqual(model.mood, .alert(3))
+        XCTAssertEqual(model.mood, .alert(agents: 3, botItems: 0))
         XCTAssertNil(model.offlineReason)
     }
 

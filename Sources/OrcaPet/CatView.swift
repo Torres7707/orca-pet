@@ -33,6 +33,8 @@ struct CatDrawing: View {
         static let ink = Color(red: 0.24, green: 0.16, blue: 0.12)
         static let sign = Color.white
         static let signText = Color(red: 0.85, green: 0.25, blue: 0.18)
+        /// The bot badge: blue, so it reads apart from the white sign and its red count.
+        static let badge = Color(red: 0.20, green: 0.42, blue: 0.85)
     }
 
     var body: some View {
@@ -241,12 +243,30 @@ struct CatDrawing: View {
             .font(.system(size: text.count > 2 ? 17 : 22, weight: .heavy, design: .rounded))
             .foregroundColor(Palette.signText)
         context.draw(label, at: CGPoint(x: rect.midX, y: rect.midY + 1))
+        if let badge = mood.badgeText {
+            drawBadge(badge, at: CGPoint(x: rect.maxX - 2, y: rect.minY + 2), in: &context)
+        }
         // Both front paws grip the bottom corners of the sign.
         for x in [CGFloat(38), 86] {
             let paw = CGRect(x: x, y: 116, width: 16, height: 13)
             context.fill(Path(ellipseIn: paw), with: .color(Palette.fur))
             context.fill(Path(ellipseIn: paw.insetBy(dx: 3, dy: 3).offsetBy(dx: 0, dy: 1.5)), with: .color(Palette.cream))
         }
+    }
+
+    /// The bots' Needs you count: a small round badge on the sign's top-right
+    /// corner, a capsule when the count has more than one digit.
+    private func drawBadge(_ text: String, at center: CGPoint, in context: inout GraphicsContext) {
+        let height: CGFloat = 18
+        let width = max(height, CGFloat(text.count) * 7 + 8)
+        let rect = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        let shape = Path(roundedRect: rect, cornerRadius: height / 2)
+        context.fill(shape, with: .color(Palette.badge))
+        context.stroke(shape, with: .color(.white), lineWidth: 1.5)
+        let label = Text(text)
+            .font(.system(size: 11, weight: .heavy, design: .rounded))
+            .foregroundColor(.white)
+        context.draw(label, at: CGPoint(x: rect.midX, y: rect.midY))
     }
 
     private func drawSleepZ(in context: inout GraphicsContext) {

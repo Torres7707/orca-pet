@@ -1,15 +1,19 @@
 import AppKit
 import OrcaPetCore
 
-/// The left-click menu: the waiting agents, each one a way into Orca, or
-/// why the cat is grey.
+/// The left-click menu: the waiting agents and the bots' Needs you items,
+/// each one a way into Orca, or why the cat is grey.
 @MainActor
 enum AgentMenu {
     static func make(
         mood: PetMood,
         waiting: [WaitingAgent],
+        botItems: [BotItem],
+        unreadBots: [String],
+        botListUnread: Bool,
         offlineReason: OfflineReason?,
-        onChoose: @escaping (WaitingAgent) -> Void
+        onChoose: @escaping (WaitingAgent) -> Void,
+        onChooseItem: @escaping (BotItem) -> Void
     ) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -18,17 +22,42 @@ enum AgentMenu {
             if let offlineReason { addOfflineReason(offlineReason, to: menu) }
             return menu
         }
-        guard !waiting.isEmpty else { return menu }
+        if !waiting.isEmpty {
+            menu.addItem(.separator())
+            for entry in WaitingAgent.menuEntries(for: waiting) {
+                let agent = entry.agent
+                let item = ClosureMenuItem(title: entry.title) { onChoose(agent) }
+                // What a click does, then why the agent waits.
+                item.attributedTitle = twoLineTitle(entry.title, entry.detail)
+                item.toolTip = agent.lastAssistantMessage
+                menu.addItem(item)
+            }
+        }
+        addBotItems(botItems, unreadBots: unreadBots, listUnread: botListUnread, to: menu, onChoose: onChooseItem)
+        return menu
+    }
+
+    /// The bots' Needs you items in their own section under a header, each
+    /// row marked with a speech bubble so it reads apart from agent rows.
+    private static func addBotItems(
+        _ items: [BotItem], unreadBots: [String], listUnread: Bool, to menu: NSMenu,
+        onChoose: @escaping (BotItem) -> Void
+    ) {
+        let unread = BotItem.unreadText(for: unreadBots)
+        guard !items.isEmpty || unread != nil || listUnread else { return }
         menu.addItem(.separator())
-        for entry in WaitingAgent.menuEntries(for: waiting) {
-            let agent = entry.agent
-            let item = ClosureMenuItem(title: entry.title) { onChoose(agent) }
-            // What a click does, then why the agent waits.
+        menu.addItem(disabled("bot 需要你 / Bots need you"))
+        let bubble = NSImage(systemSymbolName: "bubble.left.fill", accessibilityDescription: "bot")
+        for entry in BotItem.menuEntries(for: items) {
+            let botItem = entry.item
+            let item = ClosureMenuItem(title: entry.title) { onChoose(botItem) }
             item.attributedTitle = twoLineTitle(entry.title, entry.detail)
-            item.toolTip = agent.lastAssistantMessage
+            item.image = bubble
+            item.toolTip = botItem.question
             menu.addItem(item)
         }
-        return menu
+        if let unread { menu.addItem(disabled(unread)) }
+        if listUnread { menu.addItem(disabled(BotItem.listUnreadText(badgeKept: !items.isEmpty))) }
     }
 
     /// What went wrong and what to do, then where the pet looked for `orca`.
