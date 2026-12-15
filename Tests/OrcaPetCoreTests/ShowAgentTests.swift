@@ -116,6 +116,13 @@ final class ShowAgentTests: XCTestCase {
         XCTAssertEqual(failure?.reason, "orca 没有响应 / orca timed out")
     }
 
+    func testAnUnexpectedErrorIsStillExplainedInChineseThenEnglish() async throws {
+        let runner = FakeRunner(["worktree activate": .failure(FakeRunner.Failure())])
+        let failure = await OrcaClient(runner: runner).show(try await agent(titled: "Fix login redirect"))
+
+        XCTAssertEqual(failure?.reason, "出错了 / Something went wrong: Failure()")
+    }
+
     func testWhenBothStepsFailTheFirstIsReportedAndOrcaStillComesForward() async throws {
         let runner = FakeRunner([
             "terminal list": .fixture("terminal-list"),
