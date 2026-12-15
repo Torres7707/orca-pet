@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var panel: PetPanel?
     private var model: PetModel?
+    private var screensAsleep = false
+    private var sessionInactive = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = PetModel(client: OrcaClient(runner: LocatingCommandRunner()))
@@ -37,6 +39,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start()
         self.panel = panel
         self.model = model
+
+        // Stop redrawing while the cat is covered or on another Space.
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main
+        ) { [weak panel, weak model] _ in
+            MainActor.assumeIsolated {
+                guard let panel, let model else { return }
+                model.setVisible(panel.occlusionState.contains(.visible))
+            }
+        }
+
+        // Poll slowly while the screens sleep or the session is locked. The
+        // screens can wake on the lock screen, so wait for both to come back.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (name, update) in [
+            (NSWorkspace.screensDidSleepNotification, { (d: AppDelegate) in d.screensAsleep = true }),
+            (NSWorkspace.screensDidWakeNotification, { (d: AppDelegate) in d.screensAsleep = false }),
+            (NSWorkspace.sessionDidResignActiveNotification, { (d: AppDelegate) in d.sessionInactive = true }),
+            (NSWorkspace.sessionDidBecomeActiveNotification, { (d: AppDelegate) in d.sessionInactive = false }),
+        ] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let model = self.model else { return }
+                    update(self)
+                    let asleep = self.screensAsleep || self.sessionInactive
+                    Task { await model.setScreenAsleep(asleep) }
+                }
+            }
+        }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main

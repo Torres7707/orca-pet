@@ -56,6 +56,8 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
     - In every case, finish with `orca window focus main --json` to bring Orca to the front. A failed step does not stop later steps.
 - **Pet state** (`PetMood`, in core): `napping`, `alert(count)`, `offline`. Derived from the latest poll result: success with zero waiting → napping; success with n > 0 → alert(n); error → offline.
 - **Poller** (`PetModel`, in core, `@MainActor`, observable): refreshes every 3 seconds, never runs two refreshes at once, publishes the mood and the waiting list. It exposes `refresh()` so tests drive it without a timer.
+- **Animation rate** (`PetModel.frameInterval`, in core): the cat redraws 30 times a second while alerting and 4 times a second while napping or offline. While the panel's occlusion state says it is not visible (another Space, covered by a full-screen app, screen locked), `frameInterval` is nil and the animation pauses. The drawing is a function of the clock, so it resumes in place.
+- **Poll rate** (`PetModel.pollInterval`): 3 s normally, 30 s while the screens sleep or the user session is inactive. Waking polls at once.
 - **Status source**: only `orca agent list`. Bot "Needs you" items are out of scope.
 - **Alerting**: only the pet itself. No system notifications, no sound.
 - **Window**: borderless `NSPanel`, `nonactivatingPanel`, floating level, joins all Spaces, transparent background, no shadow. Default origin is the bottom-right of the main screen's visible frame with a margin. Position persists in `UserDefaults`.
@@ -73,6 +75,7 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
   1. `OrcaClient.waitingAgents()`: catches JSON shape changes and state filtering; misses subprocess problems.
   2. `OrcaClient.show(_:)`: asserts the exact `orca` argument lists issued per agent kind; misses whether Orca actually switched tabs (checked by hand).
   3. `PetModel.refresh()`: asserts mood and list transitions including errors; misses timer and animation.
+  4. `PetModel.frameInterval` and `pollInterval`: assert the redraw and poll rates per mood, visibility and screen sleep; miss whether AppKit delivers the occlusion and sleep notifications (checked by hand).
 - The window shell, drawing and the real subprocess adapter are checked by running the app.
 - CI runs `swift build` and `swift test` on a GitHub macOS runner.
 

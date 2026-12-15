@@ -5,10 +5,11 @@ import SwiftUI
 /// Animates itself; `CatDrawing` does the drawing for one moment in time.
 struct CatView: View {
     let mood: PetMood
+    /// Seconds between redraws; nil pauses the animation (see `PetModel.frameInterval`).
+    let frameInterval: TimeInterval?
 
     var body: some View {
-        // Offline only the tail and blinks move, so redraw less often.
-        TimelineView(.animation(minimumInterval: mood == .offline ? 0.25 : 1.0 / 30.0)) { context in
+        TimelineView(.animation(minimumInterval: frameInterval ?? 1, paused: frameInterval == nil)) { context in
             CatDrawing(mood: mood, time: context.date.timeIntervalSinceReferenceDate)
         }
     }
