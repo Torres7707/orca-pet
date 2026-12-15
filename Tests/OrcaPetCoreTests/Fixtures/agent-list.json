@@ -1,0 +1,86 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "ok": true,
+  "result": {
+    "agents": [
+      {
+        "orcaSessionId": "00000000-0000-4000-8000-000000000002",
+        "kind": "chat",
+        "agent": "claude",
+        "state": "blocked",
+        "worktreeId": "00000000-0000-4000-8000-000000000003::/Users/dev/projects/demo-app",
+        "workspace": "login-fix",
+        "repo": "demo-app",
+        "hostId": "local",
+        "paneKey": "structured-agent-session-00000000-0000-4000-8000-000000000002:00000000-0000-4000-8000-000000000004",
+        "title": "Fix login redirect",
+        "lastAssistantMessage": "I need permission to run the test suite.",
+        "updatedAt": 1797300000000
+      },
+      {
+        "orcaSessionId": "00000000-0000-4000-8000-000000000005",
+        "kind": "terminal",
+        "agent": "claude",
+        "state": "waiting",
+        "worktreeId": "00000000-0000-4000-8000-000000000003::/Users/dev/projects/demo-app",
+        "workspace": "login-fix",
+        "repo": "demo-app",
+        "hostId": "local",
+        "paneKey": "00000000-0000-4000-8000-000000000006:00000000-0000-4000-8000-000000000007",
+        "title": "Claude Code",
+        "lastAssistantMessage": "Which branch should I rebase onto?",
+        "updatedAt": 1797300500000
+      },
+      {
+        "orcaSessionId": "00000000-0000-4000-8000-000000000008",
+        "kind": "chat",
+        "agent": "claude",
+        "state": "blocked",
+        "worktreeId": "folder:00000000-0000-4000-8000-000000000009",
+        "workspace": "Notes",
+        "hostId": "local",
+        "paneKey": "structured-agent-session-00000000-0000-4000-8000-000000000008:00000000-0000-4000-8000-000000000010",
+        "title": "Weekly summary",
+        "lastAssistantMessage": null,
+        "updatedAt": 1797299000000
+      },
+      {
+        "orcaSessionId": "00000000-0000-4000-8000-000000000011",
+        "kind": "chat",
+        "agent": "claude",
+        "state": "working",
+        "worktreeId": "folder:00000000-0000-4000-8000-000000000012",
+        "workspace": "Research",
+        "hostId": "local",
+        "paneKey": "structured-agent-session-00000000-0000-4000-8000-000000000011:00000000-0000-4000-8000-000000000013",
+        "title": "Collect sources",
+        "lastAssistantMessage": "Reading the third source now.",
+        "updatedAt": 1797301000000
+      },
+      {
+        "orcaSessionId": "00000000-0000-4000-8000-000000000014",
+        "kind": "chat",
+        "agent": "claude",
+        "state": "done",
+        "worktreeId": "00000000-0000-4000-8000-000000000015::/Users/dev/notes",
+        "workspace": "main",
+        "repo": "notes",
+        "hostId": "local",
+        "paneKey": "structured-agent-session-00000000-0000-4000-8000-000000000014:00000000-0000-4000-8000-000000000016",
+        "title": "Tidy notes",
+        "lastAssistantMessage": "Done.",
+        "updatedAt": 1797298000000
+      }
+    ],
+    "truncated": false,
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": []
+    }
+  },
+  "_meta": {
+    "runtimeId": "00000000-0000-4000-8000-000000000017"
+  }
+}

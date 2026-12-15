@@ -1,0 +1,11 @@
+{
+  "id": "00000000-0000-4000-8000-000000000099",
+  "ok": false,
+  "error": {
+    "code": "runtime_unavailable",
+    "message": "Orca is not running."
+  },
+  "_meta": {
+    "runtimeId": "00000000-0000-4000-8000-000000000098"
+  }
+}

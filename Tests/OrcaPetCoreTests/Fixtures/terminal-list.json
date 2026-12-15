@@ -1,0 +1,41 @@
+{
+  "id": "00000000-0000-4000-8000-000000000018",
+  "ok": true,
+  "result": {
+    "terminals": [
+      {
+        "handle": "term_00000000-0000-4000-8000-000000000019",
+        "ptyId": "00000000-0000-4000-8000-000000000003::/Users/dev/projects/demo-app@@000252a0",
+        "incarnationId": "00000000-0000-4000-8000-000000000020",
+        "orphaned": false,
+        "worktreeId": "00000000-0000-4000-8000-000000000003::/Users/dev/projects/demo-app",
+        "worktreePath": "/Users/dev/projects/demo-app",
+        "branch": "refs/heads/feature/login",
+        "tabId": "00000000-0000-4000-8000-000000000006",
+        "leafId": "00000000-0000-4000-8000-000000000007",
+        "title": "Claude Code",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1797302964706,
+        "preview": "",
+        "executionHostId": "local",
+        "agentIdentity": "claude",
+        "verdict": "live"
+      }
+    ],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": []
+    },
+    "topologyRevisions": {
+      "00000000-0000-4000-8000-000000000003::/Users/dev/projects/demo-app": 4
+    },
+    "totalCount": 1,
+    "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "00000000-0000-4000-8000-000000000017"
+  }
+}
