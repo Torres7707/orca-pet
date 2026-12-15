@@ -67,4 +67,23 @@ final class AgentMenuEntryTests: XCTestCase {
         let fiftyColumns = "请确认是否保留旧的登录页面作为备用方案，还是删掉它"
         XCTAssertEqual(WaitingAgent.menuEntries(for: [agent(message: fiftyColumns)])[0].reason, fiftyColumns)
     }
+
+    func testEachRowSaysWhatAClickWillDo() {
+        let terminal = agent(title: "Terminal")
+        let chat = WaitingAgent(orcaSessionId: "c1", kind: .chat, state: .waiting, title: "Chat", workspace: "w",
+                                repo: "r", worktreeId: "r::/p", paneKey: "session-c1:leaf", lastAssistantMessage: nil,
+                                updatedAt: 0)
+        let folder = WaitingAgent(orcaSessionId: "f1", kind: .chat, state: .waiting, title: "Notes", workspace: "w",
+                                  repo: nil, worktreeId: "folder:f", paneKey: nil, lastAssistantMessage: nil,
+                                  updatedAt: 0)
+        let paneless = WaitingAgent(orcaSessionId: "t2", kind: .terminal, state: .waiting, title: "Old", workspace: "w",
+                                    repo: "r", worktreeId: "r::/p", paneKey: nil, lastAssistantMessage: nil,
+                                    updatedAt: 0)
+        XCTAssertEqual(WaitingAgent.menuEntries(for: [terminal, chat, folder, paneless]).map(\.hint), [
+            "→ 终端标签 / Terminal tab",
+            "→ worktree，再点聊天 / Worktree, then chat",
+            "→ 只打开 Orca / Just opens Orca",
+            "→ worktree / Worktree",
+        ])
+    }
 }

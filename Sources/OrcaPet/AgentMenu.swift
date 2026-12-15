@@ -13,23 +13,23 @@ enum AgentMenu {
         for entry in WaitingAgent.menuEntries(for: waiting) {
             let agent = entry.agent
             let item = ClosureMenuItem(title: entry.title) { onChoose(agent) }
-            if let reason = entry.reason {
-                item.attributedTitle = twoLineTitle(entry.title, reason)
-            }
+            // What a click does, then why the agent waits.
+            let detail = [entry.hint, entry.reason].compactMap { $0 }.joined(separator: " · ")
+            item.attributedTitle = twoLineTitle(entry.title, detail)
             item.toolTip = agent.lastAssistantMessage
             menu.addItem(item)
         }
         return menu
     }
 
-    /// The row's title with the short reason under it in smaller grey text.
-    private static func twoLineTitle(_ title: String, _ reason: String) -> NSAttributedString {
+    /// The row's title with the short detail under it in smaller grey text.
+    private static func twoLineTitle(_ title: String, _ detail: String) -> NSAttributedString {
         // Dynamic colours, so both lines follow Light, Dark and the highlighted row.
         let text = NSMutableAttributedString(string: title, attributes: [
             .font: NSFont.menuFont(ofSize: 0),
             .foregroundColor: NSColor.labelColor,
         ])
-        text.append(NSAttributedString(string: "\n" + reason, attributes: [
+        text.append(NSAttributedString(string: "\n" + detail, attributes: [
             .font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize),
             .foregroundColor: NSColor.secondaryLabelColor,
         ]))

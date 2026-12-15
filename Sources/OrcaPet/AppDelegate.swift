@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var panel: PetPanel?
     private var model: PetModel?
+    private var notice: NoticePanel?
     /// Notification observers, removed when the app quits.
     private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
@@ -41,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start(power: PowerState(sessionInfo: CGSessionCopyCurrentDictionary() as? [String: Any]))
         self.panel = panel
         self.model = model
+        // Tells the owner when a jump to an agent didn't fully work.
+        notice = NoticePanel(model: model, pet: panel)
 
         // Stop redrawing while the cat is covered or on another Space.
         observe(NotificationCenter.default, NSWindow.didChangeOcclusionStateNotification, object: panel) { [weak panel, weak model] in

@@ -8,14 +8,19 @@ public final class PetModel: ObservableObject {
     @Published public private(set) var mood: PetMood = .napping
     @Published public private(set) var waiting: [WaitingAgent] = []
     @Published public private(set) var isVisible = true
+    /// A short message to show near the cat, or nil.
+    @Published public private(set) var notice: String?
 
     private let client: OrcaClient
     private var isRefreshing = false
     private var timer: PollTimer?
+    private var noticeTimer: PollTimer?
     private var power = PowerState()
 
     static let activePollInterval: TimeInterval = 3
     static let idlePollInterval: TimeInterval = 30
+    /// Seconds a notice stays near the cat.
+    static let noticeDuration: TimeInterval = 4
 
     private let scheduler: PollScheduler
 
@@ -73,8 +78,19 @@ public final class PetModel: ObservableObject {
     }
 
     /// Asks Orca to show `agent`. Never sends the agent any input.
+    /// If a step fails, `notice` says so for a few seconds. Polling goes on.
     public func show(_ agent: WaitingAgent) async {
-        await client.show(agent)
+        clearNotice()
+        guard let failure = await client.show(agent) else { return }
+        notice = failure.message
+        // A repeating timer cancelled at its first tick, so the notice needs no second seam.
+        noticeTimer = scheduler.every(Self.noticeDuration) { [weak self] in self?.clearNotice() }
+    }
+
+    private func clearNotice() {
+        noticeTimer?.cancel()
+        noticeTimer = nil
+        notice = nil
     }
 
     /// Polls now and then every `pollInterval` seconds. `power` is the state

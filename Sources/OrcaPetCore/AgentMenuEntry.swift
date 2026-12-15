@@ -6,6 +6,8 @@ public struct AgentMenuEntry: Equatable, Sendable {
     /// What the agent is waiting on: its last message on one line, cut to 50 columns
     /// (Chinese, Japanese, Korean and other wide characters count as two); nil when it said nothing.
     public let reason: String?
+    /// What choosing the row does, in a few words.
+    public let hint: String
 }
 
 extension WaitingAgent.State {
@@ -28,7 +30,16 @@ extension WaitingAgent {
             if let group = twins[agent.menuLabel], group.count > 1 {
                 title += " #\(agent.shortSessionId(among: group))"
             }
-            return AgentMenuEntry(agent: agent, title: title, reason: agent.menuReason)
+            return AgentMenuEntry(agent: agent, title: title, reason: agent.menuReason, hint: agent.menuHint)
+        }
+    }
+
+    private var menuHint: String {
+        switch showAction {
+        case .switchToTerminal: return "→ 终端标签 / Terminal tab"
+        case .openWorktree where kind == .chat: return "→ worktree，再点聊天 / Worktree, then chat"
+        case .openWorktree: return "→ worktree / Worktree"
+        case .bringOrcaForward: return "→ 只打开 Orca / Just opens Orca"
         }
     }
 
