@@ -22,7 +22,7 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
   - 文件夹工作区里的 agent：只把 Orca 窗口带到前面。
   - 最后都会把 Orca 主窗口带到前面。
   - 如果切终端标签或打开 worktree 没成功（比如找不到它的终端），橘猫头上会冒出一条提示，写明哪一步没成功和原因，几秒后自己消失；Orca 仍会被带到前面，橘猫照常每 3 秒读一次状态。
-- **右键点击**：“登录时启动”开关和“退出”。
+- **右键点击**：“登录时启动”开关、“暂停 30 分钟”、“暂停 1 小时”和“退出”。暂停期间橘猫隐藏、不再轮询，菜单栏会出现一个小图标，显示剩余时间和“恢复”。重启应用后不再暂停。
 - **拖动**：把橘猫拖到任意位置，下次启动还在那里。
 
 它对 Orca 只读：只读状态、请 Orca 显示某个标签页，从不替你批准或回复任何 agent。
@@ -77,7 +77,7 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
   - agent in a folder workspace: only brings Orca forward.
   - Every choice ends by bringing Orca's main window to the front.
   - If switching the terminal tab or opening the worktree fails (for example, its terminal is gone), a bubble above the cat says which step failed and why, then disappears after a few seconds. Orca still comes forward and the cat keeps reading status every 3 seconds.
-- **Right-click**: "Launch at login" toggle and "Quit".
+- **Right-click**: "Launch at login" toggle, "Snooze 30 min", "Snooze 1 hour" and "Quit". While snoozed the cat is hidden and stops polling; a small menu bar icon shows the time left and "Resume". Restarting the app ends the snooze.
 - **Drag**: move the cat anywhere; it stays there across launches.
 
 It is read-only toward Orca. It reads status and asks Orca to show a tab. It never approves or answers an agent for you.

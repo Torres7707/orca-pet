@@ -10,11 +10,14 @@ public final class PetModel: ObservableObject {
     @Published public private(set) var isVisible = true
     /// A short message to show near the cat, or nil.
     @Published public private(set) var notice: String?
+    /// When the snooze ends, or nil when the cat is not snoozed.
+    @Published public private(set) var snoozedUntil: Date?
 
     private let client: OrcaClient
     private var isRefreshing = false
     private var timer: PollTimer?
     private var noticeTimer: PollTimer?
+    private var snoozeTimer: PollTimer?
     private var power = PowerState()
 
     static let activePollInterval: TimeInterval = 3
@@ -23,15 +26,22 @@ public final class PetModel: ObservableObject {
     static let noticeDuration: TimeInterval = 4
 
     private let scheduler: PollScheduler
+    private let now: @MainActor () -> Date
 
-    public init(client: OrcaClient, scheduler: PollScheduler = RunLoopPollScheduler()) {
+    public init(
+        client: OrcaClient,
+        scheduler: PollScheduler = RunLoopPollScheduler(),
+        now: @escaping @MainActor () -> Date = Date.init
+    ) {
         self.client = client
         self.scheduler = scheduler
+        self.now = now
     }
 
-    /// Polls Orca once. Returns at once if a poll is already running.
+    /// Polls Orca once. Returns at once if a poll is already running or the
+    /// cat is snoozed.
     public func refresh() async {
-        guard !isRefreshing else { return }
+        guard !isRefreshing, !isSnoozed else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
@@ -47,7 +57,7 @@ public final class PetModel: ObservableObject {
     /// Seconds between redraws of the cat, or nil when it should not redraw
     /// at all because nobody can see it.
     public var frameInterval: TimeInterval? {
-        guard isVisible else { return nil }
+        guard isVisible, !isSnoozed else { return nil }
         switch mood {
         case .alert: return 1.0 / 30.0
         case .napping, .offline: return 0.25
@@ -69,19 +79,60 @@ public final class PetModel: ObservableObject {
     /// The app forwards workspace notifications here. Polling slows while the
     /// screens sleep or the session is inactive, and speeds up only when both
     /// are back (screens can wake on the lock screen). Coming back polls at once.
+    /// Any event after the snooze should have ended ends it.
     public func handle(_ event: PowerEvent) async {
         let wasIdle = power.isIdle
         power.apply(event)
+        // The end-of-snooze timer can fire late after the Mac sleeps.
+        if let snoozedUntil, now() >= snoozedUntil {
+            await resume()
+            return
+        }
         guard power.isIdle != wasIdle else { return }
         if timer != nil { schedule() }
         if !power.isIdle { await refresh() }
     }
 
+    /// Whether the owner has snoozed the cat: it is hidden and nothing runs.
+    public var isSnoozed: Bool { snoozedUntil != nil }
+
+    /// Hides the cat and stops polling for `duration` seconds. Snoozing again
+    /// replaces the earlier snooze.
+    public func snooze(for duration: TimeInterval) {
+        stop()
+        // The cat is hidden, so a notice beside it would float alone.
+        clearNotice()
+        snoozeTimer?.cancel()
+        snoozedUntil = now().addingTimeInterval(duration)
+        snoozeTimer = scheduler.every(duration) { [weak self] in
+            Task { await self?.resume() }
+        }
+    }
+
+    /// Time left in the snooze, in whole minutes rounded up, for the menu
+    /// bar item; nil when the cat is not snoozed.
+    public var snoozeTimeLeftText: String? {
+        guard let snoozedUntil else { return nil }
+        let minutes = max(1, Int((snoozedUntil.timeIntervalSince(now()) / 60).rounded(.up)))
+        return "还剩 \(minutes) 分钟 / \(minutes) min left"
+    }
+
+    /// Ends the snooze: the cat comes back and polls at once.
+    public func resume() async {
+        guard isSnoozed else { return }
+        snoozeTimer?.cancel()
+        snoozeTimer = nil
+        snoozedUntil = nil
+        schedule()
+        await refresh()
+    }
+
     /// Asks Orca to show `agent`. Never sends the agent any input.
-    /// If a step fails, `notice` says so for a few seconds. Polling goes on.
+    /// If a step fails, `notice` says so for a few seconds, unless the cat was
+    /// snoozed meanwhile. Polling goes on.
     public func show(_ agent: WaitingAgent) async {
         clearNotice()
-        guard let failure = await client.show(agent) else { return }
+        guard let failure = await client.show(agent), !isSnoozed else { return }
         notice = failure.message
         // A repeating timer cancelled at its first tick, so the notice needs no second seam.
         noticeTimer = scheduler.every(Self.noticeDuration) { [weak self] in self?.clearNotice() }
@@ -108,6 +159,8 @@ public final class PetModel: ObservableObject {
         }
     }
 
+    /// Cancels the poll timer. A snooze keeps its end timer, so the cat is
+    /// never left hidden with nothing to bring it back.
     public func stop() {
         timer?.cancel()
         timer = nil

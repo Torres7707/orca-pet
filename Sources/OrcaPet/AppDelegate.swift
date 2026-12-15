@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import OrcaPetCore
 import SwiftUI
 
@@ -9,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: PetPanel?
     private var model: PetModel?
     private var notice: NoticePanel?
+    private var snoozeItem: SnoozeStatusItem?
+    private var snoozeSubscription: AnyCancellable?
     /// Notification observers, removed when the app quits.
     private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
@@ -28,9 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let interaction else { return }
             self.showAgentMenu(from: interaction, event: event)
         }
-        interaction.onRightClick = { [weak interaction] event in
+        interaction.onRightClick = { [weak interaction, weak model] event in
             guard let interaction else { return }
-            SettingsMenu.make().popUp(positioning: nil, at: interaction.convert(event.locationInWindow, from: nil), in: interaction)
+            let menu = SettingsMenu.make { duration in model?.snooze(for: duration) }
+            menu.popUp(positioning: nil, at: interaction.convert(event.locationInWindow, from: nil), in: interaction)
         }
         interaction.onDragEnded = { [weak self] in self?.saveOrigin() }
 
@@ -44,6 +48,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         // Tells the owner when a jump to an agent didn't fully work.
         notice = NoticePanel(model: model, pet: panel)
+
+        // While snoozed the cat is hidden and a menu bar item offers Resume.
+        let snoozeItem = SnoozeStatusItem(model: model)
+        self.snoozeItem = snoozeItem
+        snoozeSubscription = model.$snoozedUntil
+            .dropFirst()
+            .map { $0 != nil }
+            .removeDuplicates()
+            .sink { [weak panel, weak model, weak snoozeItem] snoozed in
+                guard let panel, let model else { return }
+                if snoozed {
+                    panel.orderOut(nil)
+                    snoozeItem?.show()
+                } else {
+                    snoozeItem?.hide()
+                    panel.orderFrontRegardless()
+                    // Don't wait for an occlusion notification that may not
+                    // come; a stale `false` would leave the cat frozen.
+                    model.setVisible(panel.occlusionState.contains(.visible))
+                }
+            }
 
         // Stop redrawing while the cat is covered or on another Space.
         observe(NotificationCenter.default, NSWindow.didChangeOcclusionStateNotification, object: panel) { [weak panel, weak model] in
