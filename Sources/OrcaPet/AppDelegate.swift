@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 model.setVisible(panel.occlusionState.contains(.visible))
             }
         }
+        // The panel may already be covered before the first notification.
+        model.setVisible(panel.occlusionState.contains(.visible))
 
         // Poll slowly while the screens sleep or the session is locked. The
         // screens can wake on the lock screen, so wait for both to come back.
