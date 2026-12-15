@@ -1,2 +1,121 @@
 # orca-pet
-An original macOS desktop pet that tells you which Orca agents are waiting for your approval
+
+一只蹲在屏幕角落的橘猫桌宠。有 Orca agent 在等你（权限确认或需要你回复）时，它会醒来、举起写着数量的小牌子并上下蹦跳；点它就能看到是哪些 agent，选一个就跳到 Orca 里对应的位置。
+
+An orange tabby desktop pet for macOS that tells you which Orca agents are waiting for you.
+
+| 打盹：没人在等 / Napping | 举牌：3 个在等 / 3 waiting | 连不上 Orca / Offline |
+| :---: | :---: | :---: |
+| <img src="docs/images/cat-napping.png" width="140" alt="打盹的橘猫"> | <img src="docs/images/cat-alert.png" width="140" alt="举着数字 3 的橘猫"> | <img src="docs/images/cat-offline.png" width="140" alt="灰色、举着问号的橘猫"> |
+
+## 中文
+
+### 它做什么
+
+- 每 3 秒读一次 `orca agent list --json`。状态是 `blocked` 或 `waiting` 的 agent 算作“在等你”。
+- 没有 agent 在等：橘猫闭眼打盹。
+- 有 agent 在等：橘猫睁眼，举起写着数量的牌子并蹦跳。
+- 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。
+- **左键点击**：列出在等你的 agent（仓库 / 工作区 · 标题）。选中一个后：
+  - 终端 agent：切到它所在的终端标签页；
+  - git worktree 里的聊天 agent：打开那个 worktree；
+  - 文件夹工作区里的 agent：只把 Orca 窗口带到前面。
+  - 最后都会把 Orca 主窗口带到前面。
+- **右键点击**：“登录时启动”开关和“退出”。
+- **拖动**：把橘猫拖到任意位置，下次启动还在那里。
+
+它对 Orca 只读：只读状态、请 Orca 显示某个标签页，从不替你批准或回复任何 agent。
+
+### 安装
+
+需要 macOS 13 或更高版本、Xcode（或 Xcode Command Line Tools，带 Swift 5.10+），以及已安装的 Orca。
+
+```sh
+git clone https://github.com/Torres7707/orca-pet.git
+cd orca-pet
+scripts/build-app.sh --install   # 构建并复制到 /Applications，然后启动
+```
+
+只构建、不安装：`scripts/build-app.sh`，产物在 `build/OrcaPet.app`。开发时也可以直接 `swift run OrcaPet`。
+
+### 权限与注意事项
+
+- 不需要辅助功能、屏幕录制等额外权限。
+- 应用是本地构建、ad-hoc 签名的，没有公证。自己构建的副本可以直接打开；如果从别人那里拿到 `.app`，第一次需要在 Finder 里右键 →“打开”。
+- “登录时启动”只在以 `.app` 运行时可用（`swift run` 时是灰的）。第一次打开后，macOS 可能会在“系统设置 → 通用 → 登录项”里要求你允许。
+- 应用会在 `PATH`、`/Applications/Orca.app/Contents/Resources/bin/orca` 和 `~/Applications/Orca.app/...` 里找 `orca` 命令。
+
+### 已知限制
+
+- Orca CLI 目前没有“聚焦某个聊天标签页”的命令，所以聊天 agent 只能打开到它所在的 worktree，需要你再点一下那个聊天标签。
+- 文件夹工作区目前不能从 CLI 打开，只能把 Orca 带到前面。
+- 只统计本机 Orca 的 agent，不包括远程主机，也不包括 bot 的“Needs you”条目。
+
+### 开发
+
+```sh
+swift build
+swift test                        # 单元测试，使用 Tests/OrcaPetCoreTests/Fixtures 里的脱敏样本
+ORCA_PET_LIVE=1 swift test        # 额外跑一个只读的真实 orca CLI 测试
+scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
+```
+
+需求和设计见 [docs/spec.md](docs/spec.md)。
+
+## English
+
+### What it does
+
+- Polls `orca agent list --json` every 3 seconds. Agents in state `blocked` or `waiting` count as waiting for you.
+- Nothing waiting: the cat naps.
+- Agents waiting: the cat wakes up, holds up a sign with the count and bounces.
+- `orca` missing or Orca not running: the cat turns grey and its sign shows "?".
+- **Left-click**: lists the waiting agents (repo / workspace · title). Choosing one:
+  - terminal agent: switches Orca to its terminal tab;
+  - chat agent in a git worktree: opens that worktree;
+  - agent in a folder workspace: only brings Orca forward.
+  - Every choice ends by bringing Orca's main window to the front.
+- **Right-click**: "Launch at login" toggle and "Quit".
+- **Drag**: move the cat anywhere; it stays there across launches.
+
+It is read-only toward Orca. It reads status and asks Orca to show a tab. It never approves or answers an agent for you.
+
+### Install
+
+Needs macOS 13 or later, Xcode or the Command Line Tools (Swift 5.10+), and Orca.
+
+```sh
+git clone https://github.com/Torres7707/orca-pet.git
+cd orca-pet
+scripts/build-app.sh --install   # builds, copies to /Applications, launches
+```
+
+Build without installing: `scripts/build-app.sh` writes `build/OrcaPet.app`. During development, `swift run OrcaPet` also works.
+
+### Permissions and notes
+
+- No Accessibility or Screen Recording permission is needed.
+- The app is built locally and ad-hoc signed, not notarised. A copy you built yourself opens directly; a copy from someone else needs right-click → Open the first time.
+- "Launch at login" works only when running the `.app` (it is greyed out under `swift run`). macOS may ask you to allow it in System Settings → General → Login Items.
+- The app looks for `orca` on `PATH`, then in `/Applications/Orca.app/Contents/Resources/bin/orca` and `~/Applications/Orca.app/...`.
+
+### Known limits
+
+- The Orca CLI has no command to focus one chat tab yet, so for a chat agent the pet opens its worktree and you click the chat tab.
+- Folder workspaces can't be opened from the CLI yet; the pet only brings Orca forward.
+- Only agents on this Mac's Orca are counted: no remote hosts and no bot "Needs you" items.
+
+### Development
+
+```sh
+swift build
+swift test                        # unit tests against anonymised fixtures
+ORCA_PET_LIVE=1 swift test        # also runs a read-only test against the real orca CLI
+scripts/snapshot.sh               # re-renders the cat images in docs/images
+```
+
+Requirements and design: [docs/spec.md](docs/spec.md).
+
+## License
+
+MIT

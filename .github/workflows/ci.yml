@@ -19,3 +19,5 @@ jobs:
         run: swift build
       - name: Test
         run: swift test
+      - name: Package app
+        run: scripts/build-app.sh
