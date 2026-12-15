@@ -135,7 +135,7 @@ public final class PetModel: ObservableObject {
 
     /// Asks Orca to show `agent`. Never sends the agent any input.
     /// If a step fails, `notice` says so for a few seconds, unless the cat was
-    /// snoozed meanwhile or another agent was chosen since. Polling goes on.
+    /// snoozed meanwhile or a later `show` call started since. Polling goes on.
     public func show(_ agent: WaitingAgent) async {
         showRequest += 1
         let request = showRequest
