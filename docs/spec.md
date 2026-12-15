@@ -25,7 +25,7 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
 4. As the owner, I want both `blocked` and `waiting` agents counted, so that permission prompts and input requests are both caught.
 5. As the owner, I want agents that are `working` or `done` ignored, so that the count means "needs me now".
 6. As the owner, I want the count to update within a few seconds of an agent starting or stopping to wait, so that the signal is current.
-7. As the owner, I want to left-click the cat and see the waiting agents listed by workspace and title, so that I can pick which one to handle.
+7. As the owner, I want to left-click the cat and see the waiting agents listed by workspace and title, with whether each needs permission or input and a short reason, so that I can pick which one to handle.
 8. As the owner, I want the list to say "现在没有 agent 在等你 / No agents waiting" when nothing waits, so that a click never shows an empty menu.
 9. As the owner, I want choosing a terminal agent to switch Orca to that agent's terminal tab, so that I land on the prompt.
 10. As the owner, I want choosing a chat agent in a git worktree to open that worktree in Orca, so that I am one tab away from the chat.
@@ -54,6 +54,7 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
     - Chat agent, or a terminal agent whose terminal can't be found, in a git worktree (`worktreeId` not starting with `folder:`): `orca worktree activate --worktree id:<worktreeId> --json`.
     - Folder workspace: no workspace command; the CLI cannot open folder workspaces yet.
     - In every case, finish with `orca window focus main --json` to bring Orca to the front. A failed step does not stop later steps.
+- **Menu rows** (`WaitingAgent.menuEntries(for:)`, in core): one row per waiting agent, in poll order. Title: state tag (`权限 / Permission` for `blocked`, `输入 / Input` for `waiting`) · repo / workspace · title. When several agents share repo, workspace and title, each gets ` #` plus the first 6 characters of its session ID, or the whole ID if those 6 also clash. Reason: the last assistant message with whitespace collapsed to one line, cut to 50 columns ending in "…" (East Asian wide and full-width characters and emoji count as 2 columns); the full message stays in the tooltip.
 - **Pet state** (`PetMood`, in core): `napping`, `alert(count)`, `offline`. Derived from the latest poll result: success with zero waiting → napping; success with n > 0 → alert(n); error → offline.
 - **Poller** (`PetModel`, in core, `@MainActor`, observable): refreshes every 3 seconds, never runs two refreshes at once, publishes the mood and the waiting list. It exposes `refresh()` so tests drive it without a timer.
 - **Animation rate** (`PetModel.frameInterval`, in core): the cat redraws 30 times a second while alerting and 4 times a second while napping or offline. While the panel's occlusion state says it is not visible (another Space, covered by a full-screen app, screen locked), `frameInterval` is nil and the animation pauses. The drawing is a function of the clock, so it resumes in place.
@@ -77,6 +78,7 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
   3. `PetModel.refresh()`: asserts mood and list transitions including errors; misses timer and animation.
   4. `PetModel.frameInterval`, and the timer `PetModel` arms through a fake `PollScheduler`: assert the redraw rate per mood and visibility, and the poll interval at launch and after each sleep/session event; miss whether AppKit delivers the occlusion and sleep notifications (checked by hand).
   5. `PowerState(sessionInfo:)`: reads the lock and on-console flags from dictionaries shaped like `CGSessionCopyCurrentDictionary()`; misses whether macOS still uses those keys.
+  6. `WaitingAgent.menuEntries(for:)`: asserts row titles, twin disambiguation and reason truncation; misses how NSMenu lays out the two-line rows (checked by hand).
 - The window shell, drawing and the real subprocess adapter are checked by running the app.
 - CI runs `swift build` and `swift test` on a GitHub macOS runner.
 
