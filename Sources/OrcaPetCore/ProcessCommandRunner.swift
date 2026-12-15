@@ -26,11 +26,27 @@ public struct ProcessCommandRunner: CommandRunner {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         extraLocations: [String]? = nil
     ) -> ProcessCommandRunner? {
-        let pathDirectories = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        let path = search(environment: environment, extraLocations: extraLocations).candidates
+            .first(where: isProgram)
+        return path.map { ProcessCommandRunner(executable: URL(fileURLWithPath: $0)) }
+    }
+
+    /// An executable file; `isExecutableFile` alone also accepts directories.
+    private static func isProgram(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue
+            && FileManager.default.isExecutableFile(atPath: path)
+    }
+
+    /// Where `locate` looks for `orca`.
+    static func search(environment: [String: String], extraLocations: [String]?) -> CLISearch {
         let home = environment["HOME"] ?? NSHomeDirectory()
-        let candidates = pathDirectories.map { "\($0)/orca" } + (extraLocations ?? standardLocations(home: home))
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
-        return ProcessCommandRunner(executable: URL(fileURLWithPath: path))
+        return CLISearch(
+            pathDirectories: (environment["PATH"] ?? "").split(separator: ":").map(String.init),
+            locations: extraLocations ?? standardLocations(home: home),
+            home: home
+        )
     }
 
     public func run(_ arguments: [String]) async throws -> Data {
@@ -86,7 +102,7 @@ private final class RunningCall: @unchecked Sendable {
         do {
             try process.run()
         } catch {
-            resume(with: .failure(OrcaError.cliNotFound))
+            resume(with: .failure(OrcaError.cliUnlaunchable(path: executable.path)))
             return
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in
@@ -123,7 +139,8 @@ private final class RunningCall: @unchecked Sendable {
 }
 
 /// Looks for `orca` on every call until it finds it, so installing Orca
-/// while the pet runs brings the cat back without a restart.
+/// while the pet runs brings the cat back without a restart. An `orca` that
+/// stops starting is looked for again on the next call.
 public final class LocatingCommandRunner: CommandRunner, @unchecked Sendable {
     private let lock = NSLock()
     private var found: ProcessCommandRunner?
@@ -140,7 +157,14 @@ public final class LocatingCommandRunner: CommandRunner, @unchecked Sendable {
             if found == nil { found = ProcessCommandRunner.locate(environment: environment, extraLocations: extraLocations) }
             return found
         }
-        guard let runner else { throw OrcaError.cliNotFound }
-        return try await runner.run(arguments)
+        guard let runner else {
+            throw OrcaError.cliNotFound(ProcessCommandRunner.search(environment: environment, extraLocations: extraLocations))
+        }
+        do {
+            return try await runner.run(arguments)
+        } catch OrcaError.cliUnlaunchable(let path) {
+            lock.withLock { if found?.executable.path == path { found = nil } }
+            throw OrcaError.cliUnlaunchable(path: path)
+        }
     }
 }
