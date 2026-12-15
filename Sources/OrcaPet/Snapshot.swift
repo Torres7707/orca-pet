@@ -6,7 +6,13 @@ import SwiftUI
 @MainActor
 enum Snapshot {
     static func render(to directory: String) -> Bool {
-        let moods: [(String, PetMood)] = [("napping", .napping), ("alert", .alert(3)), ("offline", .offline)]
+        let moods: [(String, PetMood)] = [
+            ("napping", .napping),
+            ("alert", .alert(agents: 3, botItems: 0)),
+            ("alert-bots", .alert(agents: 0, botItems: 2)),
+            ("alert-both", .alert(agents: 3, botItems: 12)),
+            ("offline", .offline),
+        ]
         let url = URL(fileURLWithPath: directory, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         for (name, mood) in moods {

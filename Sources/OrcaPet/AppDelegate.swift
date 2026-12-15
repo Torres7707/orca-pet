@@ -141,10 +141,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showAgentMenu(from view: NSView, event: NSEvent) {
         guard let model else { return }
-        // Uses the latest poll (at most 3 s old) so the menu opens at once.
-        let menu = AgentMenu.make(mood: model.mood, waiting: model.waiting, offlineReason: model.offlineReason) { agent in
-            Task { await model.show(agent) }
-        }
+        // Uses the latest poll (at most a few seconds old) so the menu opens at once.
+        let menu = AgentMenu.make(
+            mood: model.mood,
+            waiting: model.waiting,
+            botItems: model.botItems,
+            unreadBots: model.unreadBots,
+            offlineReason: model.offlineReason,
+            onChoose: { agent in Task { await model.show(agent) } },
+            onChooseItem: { item in Task { await model.show(item) } }
+        )
         menu.popUp(positioning: nil, at: view.convert(event.locationInWindow, from: nil), in: view)
     }
 }

@@ -7,6 +7,10 @@ import Foundation
 public final class PetModel: ObservableObject {
     @Published public private(set) var mood: PetMood = .napping
     @Published public private(set) var waiting: [WaitingAgent] = []
+    /// The bots' Needs you items the owner hasn't snoozed, waiting longest first.
+    @Published public private(set) var botItems: [BotItem] = []
+    /// Bots whose items the last poll could not read, by name.
+    @Published public private(set) var unreadBots: [String] = []
     @Published public private(set) var isVisible = true
     /// A short message to show near the cat, or nil.
     @Published public private(set) var notice: String?
@@ -50,11 +54,19 @@ public final class PetModel: ObservableObject {
         defer { isRefreshing = false }
         do {
             let agents = try await client.waitingAgents()
+            // Bots never fail the poll: one that can't be read is only named.
+            let needs = await client.botNeeds(now: now())
             waiting = agents
-            mood = agents.isEmpty ? .napping : .alert(agents.count)
+            botItems = needs.items
+            unreadBots = needs.unreadBots
+            mood = agents.isEmpty && needs.items.isEmpty
+                ? .napping
+                : .alert(agents: agents.count, botItems: needs.items.count)
             offlineReason = nil
         } catch {
             waiting = []
+            botItems = []
+            unreadBots = []
             mood = .offline
             offlineReason = OfflineReason(error)
         }
@@ -137,10 +149,20 @@ public final class PetModel: ObservableObject {
     /// If a step fails, `notice` says so for a few seconds, unless the cat was
     /// snoozed meanwhile or a later `show` call started since. Polling goes on.
     public func show(_ agent: WaitingAgent) async {
+        await showing { await self.client.show(agent) }
+    }
+
+    /// Asks Orca to show the chat of a bot's Needs you item, with the same
+    /// notice rules as an agent. Never answers or changes the item.
+    public func show(_ item: BotItem) async {
+        await showing { await self.client.show(item) }
+    }
+
+    private func showing(_ jump: () async -> ShowFailure?) async {
         showRequest += 1
         let request = showRequest
         clearNotice()
-        guard let failure = await client.show(agent), request == showRequest, !isSnoozed else { return }
+        guard let failure = await jump(), request == showRequest, !isSnoozed else { return }
         notice = failure.message
         // A repeating timer cancelled at its first tick, so the notice needs no second seam.
         noticeTimer = scheduler.every(Self.noticeDuration) { [weak self] in self?.clearNotice() }
