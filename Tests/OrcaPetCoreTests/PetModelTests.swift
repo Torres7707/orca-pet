@@ -32,7 +32,7 @@ final class PetModelTests: XCTestCase {
         let runner = FakeRunner(["agent list": .fixture("agent-list")])
         let model = PetModel(client: OrcaClient(runner: runner))
         await model.refresh()
-        runner.set("agent list", .failure(OrcaError.cliNotFound))
+        runner.set("agent list", .failure(OrcaError.cliNotFound(searched: [])))
         await model.refresh()
 
         XCTAssertEqual(model.mood, .offline)

@@ -26,11 +26,18 @@ public struct ProcessCommandRunner: CommandRunner {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         extraLocations: [String]? = nil
     ) -> ProcessCommandRunner? {
+        let path = candidates(environment: environment, extraLocations: extraLocations)
+            .first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+        return path.map { ProcessCommandRunner(executable: URL(fileURLWithPath: $0)) }
+    }
+
+    /// Where `locate` looks for `orca`, in order, each path once.
+    static func candidates(environment: [String: String], extraLocations: [String]?) -> [String] {
         let pathDirectories = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         let home = environment["HOME"] ?? NSHomeDirectory()
-        let candidates = pathDirectories.map { "\($0)/orca" } + (extraLocations ?? standardLocations(home: home))
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
-        return ProcessCommandRunner(executable: URL(fileURLWithPath: path))
+        var seen = Set<String>()
+        return (pathDirectories.map { "\($0)/orca" } + (extraLocations ?? standardLocations(home: home)))
+            .filter { seen.insert($0).inserted }
     }
 
     public func run(_ arguments: [String]) async throws -> Data {
@@ -86,7 +93,7 @@ private final class RunningCall: @unchecked Sendable {
         do {
             try process.run()
         } catch {
-            resume(with: .failure(OrcaError.cliNotFound))
+            resume(with: .failure(OrcaError.cliNotFound(searched: [executable.path])))
             return
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in
@@ -140,7 +147,9 @@ public final class LocatingCommandRunner: CommandRunner, @unchecked Sendable {
             if found == nil { found = ProcessCommandRunner.locate(environment: environment, extraLocations: extraLocations) }
             return found
         }
-        guard let runner else { throw OrcaError.cliNotFound }
+        guard let runner else {
+            throw OrcaError.cliNotFound(searched: ProcessCommandRunner.candidates(environment: environment, extraLocations: extraLocations))
+        }
         return try await runner.run(arguments)
     }
 }

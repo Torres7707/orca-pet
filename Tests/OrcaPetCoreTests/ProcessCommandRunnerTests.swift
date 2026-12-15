@@ -40,12 +40,31 @@ final class ProcessCommandRunnerTests: XCTestCase {
             _ = try await runner.run(["x"])
             XCTFail("expected cliNotFound")
         } catch {
-            XCTAssertEqual(error as? OrcaError, .cliNotFound)
+            XCTAssertEqual(error as? OrcaError, .cliNotFound(searched: [directory.appendingPathComponent("orca").path]))
         }
 
         let orca = directory.appendingPathComponent("orca")
         try FileManager.default.copyItem(at: try script("echo found"), to: orca)
         let output = try await runner.run(["x"])
         XCTAssertEqual(String(decoding: output, as: UTF8.self), "found\n")
+    }
+
+    func testAMissingOrcaSaysWhereItLookedOnPathThenTheUsualPlaces() async {
+        let runner = LocatingCommandRunner(
+            environment: ["PATH": "/nowhere/bin:/nowhere/sbin:/nowhere/bin", "HOME": "/nowhere"],
+            extraLocations: ["/nowhere/Orca.app/orca", "/nowhere/sbin/orca"]
+        )
+
+        do {
+            _ = try await runner.run(["x"])
+            XCTFail("expected cliNotFound")
+        } catch {
+            // In search order, each path once.
+            XCTAssertEqual(error as? OrcaError, .cliNotFound(searched: [
+                "/nowhere/bin/orca",
+                "/nowhere/sbin/orca",
+                "/nowhere/Orca.app/orca",
+            ]))
+        }
     }
 }

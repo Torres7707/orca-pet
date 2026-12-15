@@ -1,7 +1,7 @@
 /// Why a call to the `orca` CLI failed.
 public enum OrcaError: Error, Equatable, Sendable {
-    /// The `orca` binary could not be found.
-    case cliNotFound
+    /// The `orca` binary could not be found at any of `searched`, in search order.
+    case cliNotFound(searched: [String])
     /// The CLI did not finish in time and was killed.
     case timedOut
     /// The CLI exited with a non-zero status and no usable JSON.
