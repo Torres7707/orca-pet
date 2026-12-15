@@ -17,27 +17,58 @@ public struct OrcaClient: Sendable {
             .sorted { $0.updatedAt < $1.updatedAt }
     }
 
-    /// Asks Orca to show `agent`, as closely as the CLI allows, then brings
-    /// Orca's main window forward. Best effort: a failed step is skipped.
-    ///
-    /// - Terminal agent: switch to its terminal tab.
-    /// - Chat agent, or a terminal agent whose terminal is gone: open its git
-    ///   worktree. The CLI cannot focus one chat tab yet.
-    /// - Folder workspace: the CLI cannot open these yet, so only the window.
-    public func show(_ agent: WaitingAgent) async {
-        if await switchToTerminal(of: agent) == false, !agent.isInFolderWorkspace, !agent.worktreeId.isEmpty {
-            _ = try? await call(["worktree", "activate", "--worktree", "id:\(agent.worktreeId)", "--json"]) as Ignored
+    /// Asks Orca to show `agent` (see `WaitingAgent.ShowAction`), then brings
+    /// Orca's main window forward. A failed step does not stop later ones:
+    /// a terminal agent whose tab can't be switched to falls back to its git
+    /// worktree. Returns the first step that failed, so the owner can be told.
+    @discardableResult
+    public func show(_ agent: WaitingAgent) async -> ShowFailure? {
+        var failure: ShowFailure?
+        var openWorktree = agent.showAction == .openWorktree
+        if agent.showAction == .switchToTerminal {
+            do {
+                try await switchToTerminal(of: agent)
+            } catch {
+                failure = ShowFailure(step: .switchToTerminal, reason: Self.reason(for: error))
+                openWorktree = !agent.isInFolderWorkspace && !agent.worktreeId.isEmpty
+            }
+        }
+        if openWorktree {
+            do {
+                _ = try await call(["worktree", "activate", "--worktree", "id:\(agent.worktreeId)", "--json"]) as Ignored
+            } catch {
+                failure = failure ?? ShowFailure(step: .openWorktree, reason: Self.reason(for: error))
+            }
         }
         _ = try? await call(["window", "focus", "main", "--json"]) as Ignored
+        return failure
     }
 
-    /// Returns true when Orca accepted the switch.
-    private func switchToTerminal(of agent: WaitingAgent) async -> Bool {
-        guard agent.kind != .chat, let pane = agent.terminalPane,
-              let list = try? await call(["terminal", "list", "--json"]) as TerminalList,
-              let terminal = list.terminals.first(where: { $0.tabId == pane.tabId && $0.leafId == pane.leafId })
-        else { return false }
-        return (try? await call(["terminal", "switch", "--terminal", terminal.handle, "--json"]) as Ignored) != nil
+    private func switchToTerminal(of agent: WaitingAgent) async throws {
+        guard let pane = agent.terminalPane else { return }
+        let list: TerminalList = try await call(["terminal", "list", "--json"])
+        guard let terminal = list.terminals.first(where: { $0.tabId == pane.tabId && $0.leafId == pane.leafId }) else {
+            throw TerminalGone()
+        }
+        _ = try await call(["terminal", "switch", "--terminal", terminal.handle, "--json"]) as Ignored
+    }
+
+    private struct TerminalGone: Error {}
+
+    /// Widest reason in the notice, in columns: about two lines of the bubble.
+    private static let reasonWidth = 100
+
+    private static func reason(for error: Error) -> String {
+        switch error {
+        case OrcaError.cli(let code, let message):
+            return message.oneLine(maxWidth: reasonWidth) ?? code
+        case OrcaError.cliNotFound: return "找不到 orca 命令 / orca CLI not found"
+        case OrcaError.timedOut: return "orca 没有响应 / orca timed out"
+        case OrcaError.exitStatus(let status): return "orca 退出码 \(status) / orca exited with \(status)"
+        case OrcaError.unreadableOutput: return "看不懂 orca 的输出 / Unreadable orca output"
+        case is TerminalGone: return "找不到它的终端 / Its terminal is gone"
+        default: return "\(error)"
+        }
     }
 
     // MARK: - Plumbing
@@ -53,7 +84,7 @@ public struct OrcaClient: Sendable {
         if envelope.ok, let result = envelope.result {
             return result
         }
-        throw OrcaError.cli(code: envelope.error?.code ?? "unknown", message: envelope.error?.message ?? "")
+        throw OrcaError.cli(code: envelope.error?.code ?? "unknown", message: envelope.error?.readableMessage ?? "")
     }
 }
 
@@ -61,8 +92,23 @@ public struct OrcaClient: Sendable {
 
 private struct Envelope<Result: Decodable>: Decodable {
     struct Failure: Decodable {
+        struct Details: Decodable {
+            let nextSteps: [String]?
+        }
+
         let code: String?
         let message: String?
+        let data: Details?
+
+        /// Orca often repeats the code as the message and puts the
+        /// explanation in `data.nextSteps`; prefer that explanation then.
+        var readableMessage: String? {
+            let message = message ?? ""
+            guard message.isEmpty || message == code, let next = data?.nextSteps?.first, !next.isEmpty else {
+                return message
+            }
+            return next
+        }
     }
 
     let ok: Bool

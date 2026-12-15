@@ -62,6 +62,23 @@ public struct WaitingAgent: Equatable, Sendable, Identifiable {
         return TerminalPane(tabId: parts[0], leafId: parts[1])
     }
 
+    /// What showing this agent can do, as far as the CLI allows. `OrcaClient.show(_:)`
+    /// follows it, and the menu tells the owner before they click.
+    public enum ShowAction: Equatable, Sendable {
+        /// Switch Orca to the agent's terminal tab.
+        case switchToTerminal
+        /// Open the agent's git worktree. The CLI cannot focus a chat tab yet.
+        case openWorktree
+        /// Only bring Orca forward: the CLI cannot open folder workspaces yet.
+        case bringOrcaForward
+    }
+
+    public var showAction: ShowAction {
+        if kind != .chat, terminalPane != nil { return .switchToTerminal }
+        if !isInFolderWorkspace, !worktreeId.isEmpty { return .openWorktree }
+        return .bringOrcaForward
+    }
+
     /// How the agent appears in the pet's menu: "repo / workspace · title".
     public var menuLabel: String {
         let place = [repo, workspace].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")

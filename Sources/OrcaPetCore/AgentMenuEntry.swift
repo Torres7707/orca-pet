@@ -3,9 +3,19 @@ public struct AgentMenuEntry: Equatable, Sendable {
     public let agent: WaitingAgent
     /// "<state> · repo / workspace · title".
     public let title: String
-    /// What the agent is waiting on: its last message on one line, cut to 50 columns
-    /// (Chinese, Japanese, Korean and other wide characters count as two); nil when it said nothing.
+    /// What choosing the row does, in a few words.
+    public let hint: String
+    /// What the agent is waiting on: its last message on one line, cut so that
+    /// `detail` fits in 50 columns (Chinese, Japanese, Korean and other wide
+    /// characters count as two); nil when it said nothing.
     public let reason: String?
+
+    /// The row's second line: the hint, then the reason. At most 50 columns.
+    public var detail: String {
+        [hint, reason].compactMap { $0 }.joined(separator: AgentMenuEntry.separator)
+    }
+
+    static let separator = " · "
 }
 
 extension WaitingAgent.State {
@@ -28,27 +38,25 @@ extension WaitingAgent {
             if let group = twins[agent.menuLabel], group.count > 1 {
                 title += " #\(agent.shortSessionId(among: group))"
             }
-            return AgentMenuEntry(agent: agent, title: title, reason: agent.menuReason)
+            let hint = agent.menuHint
+            let room = Self.detailWidth - hint.displayWidth - AgentMenuEntry.separator.displayWidth
+            let reason = (agent.lastAssistantMessage ?? "").oneLine(maxWidth: room)
+            return AgentMenuEntry(agent: agent, title: title, hint: hint, reason: reason)
         }
     }
 
-    private var menuReason: String? {
-        let words = (lastAssistantMessage ?? "").split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return nil }
-        let line = words.joined(separator: " ")
-        guard line.displayWidth > Self.reasonWidth else { return line }
-        var cut = "", width = 0
-        for character in line {
-            width += character.displayWidth
-            if width > Self.reasonWidth - 1 { break }
-            cut.append(character)
+    private var menuHint: String {
+        switch showAction {
+        case .switchToTerminal: return "→ 终端 / Terminal"
+        case .openWorktree where kind == .chat: return "→ worktree，再点聊天 / then chat"
+        case .openWorktree: return "→ worktree"
+        case .bringOrcaForward: return "→ 只开 Orca / Orca only"
         }
-        return cut + "…"
     }
 
-    /// Widest reason shown in the menu, in columns (a Chinese character takes two),
-    /// so long messages don't widen it.
-    private static let reasonWidth = 50
+    /// Widest second line of a row, in columns (a Chinese character takes two),
+    /// so long messages don't widen the menu.
+    private static let detailWidth = 50
 
     private static let shortIdLength = 6
 
@@ -62,6 +70,22 @@ extension WaitingAgent {
 extension StringProtocol {
     /// Columns the text takes in a menu: wide characters count as two.
     var displayWidth: Int { reduce(0) { $0 + $1.displayWidth } }
+
+    /// The text on one line, whitespace runs collapsed to one space, cut to
+    /// `maxWidth` columns ending in "…"; nil when there is no text.
+    func oneLine(maxWidth: Int) -> String? {
+        let words = split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return nil }
+        let line = words.joined(separator: " ")
+        guard line.displayWidth > maxWidth else { return line }
+        var cut = "", width = 0
+        for character in line {
+            width += character.displayWidth
+            if width > maxWidth - 1 { break }
+            cut.append(character)
+        }
+        return cut + "…"
+    }
 }
 
 extension Character {

@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var panel: PetPanel?
     private var model: PetModel?
+    private var notice: NoticePanel?
     private var snoozeItem: SnoozeStatusItem?
     private var snoozeSubscription: AnyCancellable?
     /// Notification observers, removed when the app quits.
@@ -45,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start(power: PowerState(sessionInfo: CGSessionCopyCurrentDictionary() as? [String: Any]))
         self.panel = panel
         self.model = model
+        // Tells the owner when a jump to an agent didn't fully work.
+        notice = NoticePanel(model: model, pet: panel)
 
         // While snoozed the cat is hidden and a menu bar item offers Resume.
         let snoozeItem = SnoozeStatusItem(model: model)
