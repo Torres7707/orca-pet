@@ -67,4 +67,84 @@ final class PetBotNeedsTests: XCTestCase {
         XCTAssertEqual(model.mood, .offline)
         XCTAssertEqual(model.botItems, [])
     }
+
+    // A slow bot must not hold back the agents. The poll runs one `orca` per
+    // step, each with a 15 s timeout, so a hung bot would otherwise freeze the sign.
+
+    func testAgentsShowWhileTheBotsAreStillAnswering() async {
+        let runner = HoldingRunner(runner(agents: .fixture("agent-list"), forgeItems: .fixture("bot-items-needs-you")),
+                                   holding: "bot list")
+        let model = PetModel(client: OrcaClient(runner: runner), scheduler: FakePollScheduler(), now: { self.now })
+        let poll = Task { await model.refresh() }
+        await waitUntil { runner.isHolding }
+
+        XCTAssertEqual(model.mood, .alert(agents: 3, botItems: 0))
+        XCTAssertEqual(model.waiting.count, 3)
+
+        runner.release()
+        await poll.value
+        XCTAssertEqual(model.mood, .alert(agents: 3, botItems: 2))
+    }
+
+    func testTheNextPollCarriesOnWhileABotIsSlowAndTheBadgeFollowsWhenItAnswers() async {
+        let inner = runner(agents: .fixture("agent-list"), forgeItems: .fixture("bot-items-needs-you"))
+        let runner = HoldingRunner(inner, holding: "bot list")
+        let model = PetModel(client: OrcaClient(runner: runner), scheduler: FakePollScheduler(), now: { self.now })
+        let firstPoll = Task { await model.refresh() }
+        await waitUntil { runner.isHolding }
+
+        inner.set("agent list", .text(noAgents))
+        await model.refresh()
+
+        XCTAssertEqual(inner.polls, 2, "the second poll ran")
+        XCTAssertEqual(model.mood, .napping)
+        // The held call reaches `inner` only once released, so any `bot list` here is a second read.
+        XCTAssertEqual(inner.received.filter { $0.prefix(2) == ["bot", "list"] }.count, 0,
+                       "no second bot read while the first is out")
+
+        runner.release()
+        await firstPoll.value
+        XCTAssertEqual(model.mood, .alert(agents: 0, botItems: 2), "the late bot answer joins the newer agent count")
+    }
+
+    func testABotAnswerFromBeforeTheCatWentOfflineIsDropped() async {
+        let inner = runner(agents: .fixture("agent-list"), forgeItems: .fixture("bot-items-needs-you"))
+        let runner = HoldingRunner(inner, holding: "bot list")
+        let model = PetModel(client: OrcaClient(runner: runner), scheduler: FakePollScheduler(), now: { self.now })
+        let firstPoll = Task { await model.refresh() }
+        await waitUntil { runner.isHolding }
+
+        inner.set("agent list", .failure(OrcaError.timedOut))
+        await model.refresh()
+        XCTAssertEqual(model.mood, .offline)
+
+        runner.release()
+        await firstPoll.value
+        XCTAssertEqual(model.mood, .offline)
+        XCTAssertEqual(model.botItems, [])
+    }
+
+    func testABotListThatTimesOutKeepsTheLastBadgeAndSaysSo() async {
+        let inner = runner(agents: .text(noAgents), forgeItems: .fixture("bot-items-needs-you"))
+        let model = model(inner)
+        await model.refresh()
+        XCTAssertEqual(model.mood, .alert(agents: 0, botItems: 2))
+
+        inner.set("bot list", .failure(OrcaError.timedOut))
+        await model.refresh()
+
+        XCTAssertEqual(model.mood, .alert(agents: 0, botItems: 2))
+        XCTAssertEqual(model.botItems.count, 2)
+        XCTAssertTrue(model.botListUnread)
+
+        inner.set("bot list", .fixture("bot-list"))
+        await model.refresh()
+        XCTAssertFalse(model.botListUnread)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<200 where !condition() {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
 }

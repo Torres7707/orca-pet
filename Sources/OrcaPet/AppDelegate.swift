@@ -147,6 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             waiting: model.waiting,
             botItems: model.botItems,
             unreadBots: model.unreadBots,
+            botListUnread: model.botListUnread,
             offlineReason: model.offlineReason,
             onChoose: { agent in Task { await model.show(agent) } },
             onChooseItem: { item in Task { await model.show(item) } }

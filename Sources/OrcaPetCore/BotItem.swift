@@ -34,9 +34,13 @@ public struct BotNeeds: Equatable, Sendable {
     public let items: [BotItem]
     /// Bots whose items could not be read, by name.
     public let unreadBots: [String]
+    /// Whether `orca bot list` itself failed (timed out, crashed, unreadable),
+    /// so nothing is known about the bots this time.
+    public let listUnread: Bool
 
-    public init(items: [BotItem] = [], unreadBots: [String] = []) {
+    public init(items: [BotItem] = [], unreadBots: [String] = [], listUnread: Bool = false) {
         self.items = items
         self.unreadBots = unreadBots
+        self.listUnread = listUnread
     }
 }

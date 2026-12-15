@@ -10,6 +10,7 @@ enum AgentMenu {
         waiting: [WaitingAgent],
         botItems: [BotItem],
         unreadBots: [String],
+        botListUnread: Bool,
         offlineReason: OfflineReason?,
         onChoose: @escaping (WaitingAgent) -> Void,
         onChooseItem: @escaping (BotItem) -> Void
@@ -32,17 +33,18 @@ enum AgentMenu {
                 menu.addItem(item)
             }
         }
-        addBotItems(botItems, unreadBots: unreadBots, to: menu, onChoose: onChooseItem)
+        addBotItems(botItems, unreadBots: unreadBots, listUnread: botListUnread, to: menu, onChoose: onChooseItem)
         return menu
     }
 
     /// The bots' Needs you items in their own section under a header, each
     /// row marked with a speech bubble so it reads apart from agent rows.
     private static func addBotItems(
-        _ items: [BotItem], unreadBots: [String], to menu: NSMenu, onChoose: @escaping (BotItem) -> Void
+        _ items: [BotItem], unreadBots: [String], listUnread: Bool, to menu: NSMenu,
+        onChoose: @escaping (BotItem) -> Void
     ) {
         let unread = BotItem.unreadText(for: unreadBots)
-        guard !items.isEmpty || unread != nil else { return }
+        guard !items.isEmpty || unread != nil || listUnread else { return }
         menu.addItem(.separator())
         menu.addItem(disabled("bot 需要你 / Bots need you"))
         let bubble = NSImage(systemSymbolName: "bubble.left.fill", accessibilityDescription: "bot")
@@ -55,6 +57,7 @@ enum AgentMenu {
             menu.addItem(item)
         }
         if let unread { menu.addItem(disabled(unread)) }
+        if listUnread { menu.addItem(disabled(BotItem.listUnreadText)) }
     }
 
     /// What went wrong and what to do, then where the pet looked for `orca`.

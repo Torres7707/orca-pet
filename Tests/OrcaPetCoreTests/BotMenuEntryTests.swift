@@ -44,4 +44,8 @@ final class BotMenuEntryTests: XCTestCase {
         XCTAssertNil(BotItem.unreadText(for: []))
         XCTAssertEqual(BotItem.unreadText(for: ["Mori", "AIHOT"]), "读不到 Mori、AIHOT 的事项 / Couldn't read Mori, AIHOT")
     }
+
+    func testAnUnreadBotListHasItsOwnRow() {
+        XCTAssertEqual(BotItem.listUnreadText, "读不到 bot 列表，圆标是上次的 / Couldn't read the bot list; badge may be old")
+    }
 }

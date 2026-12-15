@@ -19,19 +19,30 @@ public struct OrcaClient: Sendable {
 
     /// The bots' Needs you items, waiting longest first, leaving out those
     /// the owner snoozed until after `now`. Never throws: a bot whose items
-    /// can't be read is named in `unreadBots`, and when the bot list itself
-    /// can't be read (an Orca without bots, say) there are simply no items.
+    /// can't be read is named in `unreadBots`. When Orca answers `bot list`
+    /// with an error (an Orca without bots) there are simply no items; when
+    /// `bot list` times out or can't be read, `listUnread` says so.
     public func botNeeds(now: Date) async -> BotNeeds {
-        guard let list: BotList = try? await call(["bot", "list", "--json"]) else { return BotNeeds() }
+        let list: BotList
+        do {
+            list = try await call(["bot", "list", "--json"])
+        } catch OrcaError.cli {
+            return BotNeeds()
+        } catch {
+            return BotNeeds(listUnread: true)
+        }
         let nowMs = now.timeIntervalSince1970 * 1000
-        // One `orca` per bot, all at once, so a poll takes as long as the slowest bot.
+        // One `orca` per bot, at most `botsAtOnce` at a time.
         let answers = await withTaskGroup(of: (Int, BotItemList?).self) { group in
+            var answers = [BotItemList?](repeating: nil, count: list.bots.count)
             for (index, bot) in list.bots.enumerated() {
+                if index >= Self.botsAtOnce, let (done, answer) = await group.next() {
+                    answers[done] = answer
+                }
                 group.addTask {
                     (index, try? await call(["bot", "item", "list", "--bot", bot.id, "--status", "needs-you", "--json"]))
                 }
             }
-            var answers = [BotItemList?](repeating: nil, count: list.bots.count)
             for await (index, answer) in group { answers[index] = answer }
             return answers
         }
@@ -48,6 +59,9 @@ public struct OrcaClient: Sendable {
         }
         return BotNeeds(items: items.sorted { $0.lastActivityAt < $1.lastActivityAt }, unreadBots: unread)
     }
+
+    /// Most `orca bot item list` processes one poll runs at once.
+    static let botsAtOnce = 4
 
     /// Asks Orca to show `agent` (see `WaitingAgent.ShowAction`), then brings
     /// Orca's main window forward. A failed step does not stop later ones:

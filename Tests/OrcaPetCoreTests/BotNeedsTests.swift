@@ -68,4 +68,63 @@ final class BotNeedsTests: XCTestCase {
         XCTAssertEqual(needs, BotNeeds())
         XCTAssertEqual(runner.received, [["bot", "list", "--json"]])
     }
+
+    func testABotListThatTimesOutIsReportedNotTakenAsNoBots() async {
+        let runner = runner()
+        runner.set("bot list", .failure(OrcaError.timedOut))
+        let needs = await OrcaClient(runner: runner).botNeeds(now: now)
+
+        XCTAssertTrue(needs.listUnread)
+        XCTAssertEqual(needs.items, [])
+    }
+
+    func testAnOrcaThatAnswersNoToBotListHasNoBotsAndNothingUnread() async {
+        // What an Orca without bots says: `ok: false`, "Unknown command: bot list".
+        let runner = runner()
+        runner.set("bot list", .text(#"{"ok": false, "error": {"code": "invalid_argument", "message": "Unknown command: bot list"}}"#))
+        let needs = await OrcaClient(runner: runner).botNeeds(now: now)
+
+        XCTAssertFalse(needs.listUnread)
+        XCTAssertEqual(needs, BotNeeds())
+    }
+
+    func testAtMostFourBotsAreAskedAtOnce() async {
+        let bots = (1...7).map { #"{"id": "bot-\#($0)", "name": "Bot \#($0)"}"# }.joined(separator: ", ")
+        let runner = CountingRunner(botList: #"{"ok": true, "result": {"bots": [\#(bots)]}}"#)
+        let needs = await OrcaClient(runner: runner).botNeeds(now: now)
+
+        XCTAssertEqual(needs.unreadBots, [])
+        XCTAssertEqual(runner.itemCalls, 7)
+        XCTAssertLessThanOrEqual(runner.mostAtOnce, 4)
+        XCTAssertGreaterThan(runner.mostAtOnce, 1, "the bots are still asked side by side")
+    }
+}
+
+/// Answers every bot with no items after a short wait, and records how many
+/// bots it was asked about at the same time.
+private final class CountingRunner: CommandRunner, @unchecked Sendable {
+    private let lock = NSLock()
+    private let botList: String
+    private var running = 0
+    private var most = 0
+    private var calls = 0
+
+    init(botList: String) {
+        self.botList = botList
+    }
+
+    var mostAtOnce: Int { lock.withLock { most } }
+    var itemCalls: Int { lock.withLock { calls } }
+
+    func run(_ arguments: [String]) async throws -> Data {
+        guard arguments.prefix(3) == ["bot", "item", "list"] else { return Data(botList.utf8) }
+        lock.withLock {
+            calls += 1
+            running += 1
+            most = max(most, running)
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        lock.withLock { running -= 1 }
+        return Data(#"{"ok": true, "result": {"items": []}}"#.utf8)
+    }
 }
