@@ -7,13 +7,21 @@ import Foundation
 public final class PetModel: ObservableObject {
     @Published public private(set) var mood: PetMood = .napping
     @Published public private(set) var waiting: [WaitingAgent] = []
+    @Published public private(set) var isVisible = true
 
     private let client: OrcaClient
     private var isRefreshing = false
-    private var timer: Timer?
+    private var timer: PollTimer?
+    private var power = PowerState()
 
-    public init(client: OrcaClient) {
+    static let activePollInterval: TimeInterval = 3
+    static let idlePollInterval: TimeInterval = 30
+
+    private let scheduler: PollScheduler
+
+    public init(client: OrcaClient, scheduler: PollScheduler = RunLoopPollScheduler()) {
         self.client = client
+        self.scheduler = scheduler
     }
 
     /// Polls Orca once. Returns at once if a poll is already running.
@@ -31,24 +39,61 @@ public final class PetModel: ObservableObject {
         }
     }
 
+    /// Seconds between redraws of the cat, or nil when it should not redraw
+    /// at all because nobody can see it.
+    public var frameInterval: TimeInterval? {
+        guard isVisible else { return nil }
+        switch mood {
+        case .alert: return 1.0 / 30.0
+        case .napping, .offline: return 0.25
+        }
+    }
+
+    /// Whether any part of the cat is on screen. The app sets this from the
+    /// panel's occlusion state, which covers other Spaces and full-screen apps.
+    public func setVisible(_ visible: Bool) {
+        isVisible = visible
+    }
+
+    /// Seconds between polls: slower while the screens sleep or the session
+    /// is locked, since nobody can see the cat then.
+    public var pollInterval: TimeInterval {
+        power.isIdle ? Self.idlePollInterval : Self.activePollInterval
+    }
+
+    /// The app forwards workspace notifications here. Polling slows while the
+    /// screens sleep or the session is inactive, and speeds up only when both
+    /// are back (screens can wake on the lock screen). Coming back polls at once.
+    public func handle(_ event: PowerEvent) async {
+        let wasIdle = power.isIdle
+        power.apply(event)
+        guard power.isIdle != wasIdle else { return }
+        if timer != nil { schedule() }
+        if !power.isIdle { await refresh() }
+    }
+
     /// Asks Orca to show `agent`. Never sends the agent any input.
     public func show(_ agent: WaitingAgent) async {
         await client.show(agent)
     }
 
-    /// Polls now and then every `interval` seconds.
-    public func start(interval: TimeInterval = 3) {
-        stop()
+    /// Polls now and then every `pollInterval` seconds. `power` is the state
+    /// at launch, so a login item started on the lock screen polls slowly.
+    public func start(power: PowerState = PowerState()) {
+        self.power = power
         Task { await refresh() }
-        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.refresh() }
+        schedule()
+    }
+
+    private func schedule() {
+        stop()
+        timer = scheduler.every(pollInterval) { [weak self] in
+            Task { await self?.refresh() }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
     public func stop() {
-        timer?.invalidate()
+        timer?.cancel()
         timer = nil
     }
 }
