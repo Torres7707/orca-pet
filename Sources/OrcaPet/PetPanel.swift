@@ -24,11 +24,4 @@ final class PetPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
-
-    /// Bottom-right corner of the main screen's visible area.
-    static func defaultOrigin(on screen: NSScreen?) -> NSPoint {
-        let frame = (screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let margin: CGFloat = 24
-        return NSPoint(x: frame.maxX - size.width - margin, y: frame.minY + margin)
-    }
 }
