@@ -18,3 +18,14 @@ extension PetMood {
         }
     }
 }
+
+extension PetMood {
+    /// One-line status for menus and tooltips, Chinese first.
+    public var statusText: String {
+        switch self {
+        case .napping: return "现在没有 agent 在等你 / No agents waiting"
+        case .alert(let count): return "\(count) 个 agent 在等你 / \(count) waiting"
+        case .offline: return "连不上 Orca，请确认 Orca 已打开 / Can't reach Orca. Is it running?"
+        }
+    }
+}

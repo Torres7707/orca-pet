@@ -7,7 +7,8 @@ struct CatView: View {
     let mood: PetMood
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+        // Offline only the tail and blinks move, so redraw less often.
+        TimelineView(.animation(minimumInterval: mood == .offline ? 0.25 : 1.0 / 30.0)) { context in
             CatDrawing(mood: mood, time: context.date.timeIntervalSinceReferenceDate)
         }
     }

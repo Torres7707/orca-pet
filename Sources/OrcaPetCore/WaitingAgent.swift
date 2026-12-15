@@ -22,6 +22,7 @@ public struct WaitingAgent: Equatable, Sendable, Identifiable {
     public let worktreeId: String
     public let paneKey: String?
     public let lastAssistantMessage: String?
+    /// Last status change, in milliseconds since 1970.
     public let updatedAt: Double
 
     public init(
@@ -42,4 +43,29 @@ public struct WaitingAgent: Equatable, Sendable, Identifiable {
 
     /// Folder workspaces have IDs like `folder:<id>`; git worktrees `<repoId>::<path>`.
     public var isInFolderWorkspace: Bool { worktreeId.hasPrefix("folder:") }
+
+    /// The terminal tab and pane a terminal agent's `paneKey` (`<tabId>:<leafId>`) names.
+    public struct TerminalPane: Equatable, Sendable {
+        public let tabId: String
+        public let leafId: String
+
+        public init(tabId: String, leafId: String) {
+            self.tabId = tabId
+            self.leafId = leafId
+        }
+    }
+
+    public var terminalPane: TerminalPane? {
+        guard let paneKey else { return nil }
+        let parts = paneKey.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return nil }
+        return TerminalPane(tabId: parts[0], leafId: parts[1])
+    }
+
+    /// How the agent appears in the pet's menu: "repo / workspace · title".
+    public var menuLabel: String {
+        let place = [repo, workspace].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " / ")
+        let name = title.isEmpty ? orcaSessionId : title
+        return place.isEmpty ? name : "\(place) · \(name)"
+    }
 }

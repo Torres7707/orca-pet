@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Borderless, transparent, always-on-top panel that never takes keyboard focus.
 final class PetPanel: NSPanel {
-    static let size = NSSize(width: 140, height: 150)
+    static let size = CatDrawing.canvas
 
     init(content: NSView) {
         super.init(

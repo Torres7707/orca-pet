@@ -1,0 +1,51 @@
+import XCTest
+import OrcaPetCore
+
+/// Exercises the real subprocess adapter with small shell scripts standing in for `orca`.
+final class ProcessCommandRunnerTests: XCTestCase {
+    private func script(_ body: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("fake-orca-\(UUID().uuidString)")
+        try "#!/bin/sh\n\(body)\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testReturnsStdoutAndPassesArguments() async throws {
+        let runner = ProcessCommandRunner(executable: try script(#"echo "$@""#))
+        let output = try await runner.run(["agent", "list", "--json"])
+        XCTAssertEqual(String(decoding: output, as: UTF8.self), "agent list --json\n")
+    }
+
+    func testAHungCliTimesOutInsteadOfFreezingThePet() async throws {
+        // The child keeps stdout open even after its parent is killed.
+        let runner = ProcessCommandRunner(executable: try script("sleep 30 &\nsleep 30"), timeout: 0.5)
+        let started = Date()
+        do {
+            _ = try await runner.run([])
+            XCTFail("expected a timeout")
+        } catch {
+            XCTAssertEqual(error as? OrcaError, .timedOut)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
+    }
+
+    func testFindsOrcaInstalledAfterLaunch() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("bin-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let runner = LocatingCommandRunner(environment: ["PATH": directory.path, "HOME": directory.path], extraLocations: [])
+
+        do {
+            _ = try await runner.run(["x"])
+            XCTFail("expected cliNotFound")
+        } catch {
+            XCTAssertEqual(error as? OrcaError, .cliNotFound)
+        }
+
+        let orca = directory.appendingPathComponent("orca")
+        try FileManager.default.copyItem(at: try script("echo found"), to: orca)
+        let output = try await runner.run(["x"])
+        XCTAssertEqual(String(decoding: output, as: UTF8.self), "found\n")
+    }
+}

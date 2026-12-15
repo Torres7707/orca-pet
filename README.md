@@ -43,7 +43,7 @@ scripts/build-app.sh --install   # 构建并复制到 /Applications，然后启�
 - 不需要辅助功能、屏幕录制等额外权限。
 - 应用是本地构建、ad-hoc 签名的，没有公证。自己构建的副本可以直接打开；如果从别人那里拿到 `.app`，第一次需要在 Finder 里右键 →“打开”。
 - “登录时启动”只在以 `.app` 运行时可用（`swift run` 时是灰的）。第一次打开后，macOS 可能会在“系统设置 → 通用 → 登录项”里要求你允许。
-- 应用会在 `PATH`、`/Applications/Orca.app/Contents/Resources/bin/orca` 和 `~/Applications/Orca.app/...` 里找 `orca` 命令。
+- 应用会依次在 `PATH`、`/Applications/Orca.app/Contents/Resources/bin/orca`、`~/Applications/Orca.app/...`、`/opt/homebrew/bin` 和 `/usr/local/bin` 里找 `orca` 命令；运行中装好 Orca 后，橘猫会自己恢复。
 
 ### 已知限制
 
@@ -97,7 +97,7 @@ Build without installing: `scripts/build-app.sh` writes `build/OrcaPet.app`. Dur
 - No Accessibility or Screen Recording permission is needed.
 - The app is built locally and ad-hoc signed, not notarised. A copy you built yourself opens directly; a copy from someone else needs right-click → Open the first time.
 - "Launch at login" works only when running the `.app` (it is greyed out under `swift run`). macOS may ask you to allow it in System Settings → General → Login Items.
-- The app looks for `orca` on `PATH`, then in `/Applications/Orca.app/Contents/Resources/bin/orca` and `~/Applications/Orca.app/...`.
+- The app looks for `orca` on `PATH`, then in `/Applications/Orca.app/Contents/Resources/bin/orca`, `~/Applications/Orca.app/...`, `/opt/homebrew/bin` and `/usr/local/bin`. If you install Orca while the pet runs, the cat recovers on its own.
 
 ### Known limits
 

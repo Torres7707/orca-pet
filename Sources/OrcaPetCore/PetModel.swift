@@ -8,7 +8,7 @@ public final class PetModel: ObservableObject {
     @Published public private(set) var mood: PetMood = .napping
     @Published public private(set) var waiting: [WaitingAgent] = []
 
-    public let client: OrcaClient
+    private let client: OrcaClient
     private var isRefreshing = false
     private var timer: Timer?
 
@@ -29,6 +29,11 @@ public final class PetModel: ObservableObject {
             waiting = []
             mood = .offline
         }
+    }
+
+    /// Asks Orca to show `agent`. Never sends the agent any input.
+    public func show(_ agent: WaitingAgent) async {
+        await client.show(agent)
     }
 
     /// Polls now and then every `interval` seconds.

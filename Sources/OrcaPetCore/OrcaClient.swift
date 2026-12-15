@@ -33,11 +33,9 @@ public struct OrcaClient: Sendable {
 
     /// Returns true when Orca accepted the switch.
     private func switchToTerminal(of agent: WaitingAgent) async -> Bool {
-        guard agent.kind != .chat, let paneKey = agent.paneKey else { return false }
-        let parts = paneKey.split(separator: ":", maxSplits: 1).map(String.init)
-        guard parts.count == 2,
+        guard agent.kind != .chat, let pane = agent.terminalPane,
               let list = try? await call(["terminal", "list", "--json"]) as TerminalList,
-              let terminal = list.terminals.first(where: { $0.tabId == parts[0] && $0.leafId == parts[1] })
+              let terminal = list.terminals.first(where: { $0.tabId == pane.tabId && $0.leafId == pane.leafId })
         else { return false }
         return (try? await call(["terminal", "switch", "--terminal", terminal.handle, "--json"]) as Ignored) != nil
     }

@@ -10,8 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: PetModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let runner: CommandRunner = ProcessCommandRunner.locate() ?? MissingCommandRunner()
-        let model = PetModel(client: OrcaClient(runner: runner))
+        let model = PetModel(client: OrcaClient(runner: LocatingCommandRunner()))
 
         let container = NSView(frame: NSRect(origin: .zero, size: PetPanel.size))
         let host = NSHostingView(rootView: PetRootView(model: model))
@@ -70,13 +69,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showAgentMenu(from view: NSView, event: NSEvent) {
         guard let model else { return }
-        // Refresh first so the list matches what Orca shows right now.
-        Task { @MainActor in
-            await model.refresh()
-            let menu = AgentMenu.make(mood: model.mood, waiting: model.waiting) { agent in
-                Task { await model.client.show(agent) }
-            }
-            menu.popUp(positioning: nil, at: view.convert(event.locationInWindow, from: nil), in: view)
+        // Uses the latest poll (at most 3 s old) so the menu opens at once.
+        let menu = AgentMenu.make(mood: model.mood, waiting: model.waiting) { agent in
+            Task { await model.show(agent) }
         }
+        menu.popUp(positioning: nil, at: view.convert(event.locationInWindow, from: nil), in: view)
     }
 }
