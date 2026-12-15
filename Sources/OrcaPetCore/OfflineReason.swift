@@ -33,7 +33,8 @@ extension OfflineReason {
             // `message` is already Orca's readable text (see OrcaClient's envelope).
             self.init(
                 title: "Orca 报错 / Orca returned an error",
-                nextStep: message.oneLine(maxWidth: Self.nextStepWidth) ?? code
+                nextStep: message.oneLine(maxWidth: Self.nextStepWidth) ?? code.oneLine(maxWidth: Self.nextStepWidth)
+                    ?? "请打开 Orca 再试 / Open Orca and try again"
             )
         case OrcaError.timedOut:
             self.init(title: "orca 没有响应 / orca timed out", nextStep: "试试重开 Orca / Try reopening Orca")

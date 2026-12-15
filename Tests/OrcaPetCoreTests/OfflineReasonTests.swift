@@ -44,6 +44,12 @@ final class OfflineReasonTests: XCTestCase {
         XCTAssertEqual(reason, OfflineReason(title: "Orca 报错 / Orca returned an error", nextStep: "boom"))
     }
 
+    func testAnOrcaErrorWithAnEmptyCodeStillSaysWhatToDo() async {
+        let reason = await reason(after: .text(#"{"ok": false, "error": {"code": ""}}"#))
+
+        XCTAssertEqual(reason, OfflineReason(title: "Orca 报错 / Orca returned an error", nextStep: "请打开 Orca 再试 / Open Orca and try again"))
+    }
+
     func testATimeoutSuggestsReopeningOrca() async {
         let reason = await reason(after: .failure(OrcaError.timedOut))
 
