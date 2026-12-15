@@ -1,14 +1,24 @@
 import AppKit
 import OrcaPetCore
 
-/// The left-click menu: the waiting agents, each one a way into Orca.
+/// The left-click menu: the waiting agents, each one a way into Orca, or
+/// why the cat is grey.
 @MainActor
 enum AgentMenu {
-    static func make(mood: PetMood, waiting: [WaitingAgent], onChoose: @escaping (WaitingAgent) -> Void) -> NSMenu {
+    static func make(
+        mood: PetMood,
+        waiting: [WaitingAgent],
+        offlineReason: OfflineReason?,
+        onChoose: @escaping (WaitingAgent) -> Void
+    ) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(disabled(mood.statusText))
-        guard mood != .offline, !waiting.isEmpty else { return menu }
+        if mood == .offline {
+            if let offlineReason { addOfflineReason(offlineReason, to: menu) }
+            return menu
+        }
+        guard !waiting.isEmpty else { return menu }
         menu.addItem(.separator())
         for entry in WaitingAgent.menuEntries(for: waiting) {
             let agent = entry.agent
@@ -19,6 +29,22 @@ enum AgentMenu {
             menu.addItem(item)
         }
         return menu
+    }
+
+    /// What went wrong and what to do, then where the pet looked for `orca`.
+    private static func addOfflineReason(_ reason: OfflineReason, to menu: NSMenu) {
+        menu.addItem(.separator())
+        let row = disabled(reason.title)
+        row.attributedTitle = twoLineTitle(reason.title, reason.nextStep)
+        menu.addItem(row)
+        guard !reason.searchedPaths.isEmpty else { return }
+        // Enabled only so the submenu opens; the item itself does nothing.
+        let searched = NSMenuItem(title: "查找过的位置 / Searched paths", action: nil, keyEquivalent: "")
+        let paths = NSMenu()
+        paths.autoenablesItems = false
+        for path in reason.searchedPaths { paths.addItem(disabled(path)) }
+        searched.submenu = paths
+        menu.addItem(searched)
     }
 
     /// The row's title with the short detail under it in smaller grey text.

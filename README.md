@@ -15,7 +15,12 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
 - 每 3 秒读一次 `orca agent list --json`。状态是 `blocked` 或 `waiting` 的 agent 算作“在等你”。
 - 没有 agent 在等：橘猫闭眼打盹。
 - 有 agent 在等：橘猫睁眼，举起写着数量的牌子并蹦跳。
-- 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。
+- 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。这时左键点它，菜单会写出原因和下一步：
+  - 找不到 `orca` 命令：把 Orca 装进“应用程序”，“查找过的位置”子菜单列出它找过的每个路径；
+  - Orca 没在运行：打开 Orca；
+  - Orca 报了别的错：显示 Orca 给的说明；
+  - 超时、`orca` 非零退出或输出读不懂：分别建议重开 Orca、先打开 Orca、更新 Orca 或橘猫。
+  - 它会自动重试，Orca 恢复后橘猫自己恢复，不用重启橘猫。
 - **左键点击**：列出在等你的 agent。每行开头标明在等什么（“权限”是等你批准，“输入”是等你回复），然后是“仓库 / 工作区 · 标题”。下面一行小字先写点击后会怎样（“→ 终端”“→ worktree，再点聊天”“→ 只开 Orca”），再写它最后说的话；这一行合起来最多约 50 个英文字母宽（中文约 25 个字），超出的部分截断，悬停可看全文。两个 agent 的仓库、工作区和标题都相同时，行尾会加上会话 ID 的前几位（如 `#a1b2c3`）来区分。选中一个后：
   - 终端 agent：切到它所在的终端标签页；
   - git worktree 里的聊天 agent：打开那个 worktree；
@@ -70,7 +75,12 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
 - Polls `orca agent list --json` every 3 seconds. Agents in state `blocked` or `waiting` count as waiting for you.
 - Nothing waiting: the cat naps.
 - Agents waiting: the cat wakes up, holds up a sign with the count and bounces.
-- `orca` missing or Orca not running: the cat turns grey and its sign shows "?".
+- `orca` missing or Orca not running: the cat turns grey and its sign shows "?". Left-click it and the menu says why and what to do:
+  - `orca` not found: put Orca in Applications; the "Searched paths" submenu lists every path it tried;
+  - Orca not running: open Orca;
+  - any other Orca error: Orca's own explanation;
+  - a timeout, a non-zero exit or unreadable output: reopen Orca, open Orca first, or update Orca or the pet.
+  - It keeps retrying, and the cat recovers by itself when Orca is back; no restart needed.
 - **Left-click**: lists the waiting agents. Each row starts with what it waits for ("Permission" for an approval, "Input" for a reply), then "repo / workspace · title". The small line below first says what a click does ("→ Terminal", "→ worktree, then chat", "→ Orca only"), then the agent's last message. The whole line is cut at about 50 Latin letters wide (about 25 Chinese characters); hover for all of it. When two agents share repo, workspace and title, the row ends with the start of the session ID (such as `#a1b2c3`) to tell them apart. Choosing one:
   - terminal agent: switches Orca to its terminal tab;
   - chat agent in a git worktree: opens that worktree;

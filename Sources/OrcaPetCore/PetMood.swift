@@ -25,7 +25,7 @@ extension PetMood {
         switch self {
         case .napping: return "现在没有 agent 在等你 / No agents waiting"
         case .alert(let count): return "\(count) 个 agent 在等你 / \(count) waiting"
-        case .offline: return "连不上 Orca，请确认 Orca 已打开 / Can't reach Orca. Is it running?"
+        case .offline: return "连不上 Orca，会自动重试，不用重启 / Can't reach Orca; retrying, no restart needed"
         }
     }
 }

@@ -12,6 +12,8 @@ public final class PetModel: ObservableObject {
     @Published public private(set) var notice: String?
     /// When the snooze ends, or nil when the cat is not snoozed.
     @Published public private(set) var snoozedUntil: Date?
+    /// Why the last poll failed, or nil when it worked.
+    @Published public private(set) var offlineReason: OfflineReason?
 
     private let client: OrcaClient
     private var isRefreshing = false
@@ -48,9 +50,11 @@ public final class PetModel: ObservableObject {
             let agents = try await client.waitingAgents()
             waiting = agents
             mood = agents.isEmpty ? .napping : .alert(agents.count)
+            offlineReason = nil
         } catch {
             waiting = []
             mood = .offline
+            offlineReason = OfflineReason(error)
         }
     }
 
