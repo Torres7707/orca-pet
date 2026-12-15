@@ -24,7 +24,11 @@ enum AgentMenu {
 
     /// The row's title with the short reason under it in smaller grey text.
     private static func twoLineTitle(_ title: String, _ reason: String) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: title, attributes: [.font: NSFont.menuFont(ofSize: 0)])
+        // Dynamic colours, so both lines follow Light, Dark and the highlighted row.
+        let text = NSMutableAttributedString(string: title, attributes: [
+            .font: NSFont.menuFont(ofSize: 0),
+            .foregroundColor: NSColor.labelColor,
+        ])
         text.append(NSAttributedString(string: "\n" + reason, attributes: [
             .font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize),
             .foregroundColor: NSColor.secondaryLabelColor,

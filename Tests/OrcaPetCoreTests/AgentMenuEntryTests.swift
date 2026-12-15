@@ -58,4 +58,13 @@ final class AgentMenuEntryTests: XCTestCase {
         let exactlyFifty = "Should I keep the old login page as a fallback? Ok"
         XCTAssertEqual(WaitingAgent.menuEntries(for: [agent(message: exactlyFifty)])[0].reason, exactlyFifty)
     }
+
+    func testChineseReasonIsCutByDisplayWidthSoItIsNoWiderThanEnglish() {
+        let long = "我需要你批准运行完整的集成测试套件，它会连接预发布数据库并写入一些测试数据，然后再清理掉。"
+        XCTAssertEqual(WaitingAgent.menuEntries(for: [agent(message: long)])[0].reason,
+                       "我需要你批准运行完整的集成测试套件，它会连接预发…")
+
+        let fiftyColumns = "请确认是否保留旧的登录页面作为备用方案，还是删掉它"
+        XCTAssertEqual(WaitingAgent.menuEntries(for: [agent(message: fiftyColumns)])[0].reason, fiftyColumns)
+    }
 }
