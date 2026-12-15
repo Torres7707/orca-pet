@@ -17,6 +17,31 @@ public struct OrcaClient: Sendable {
             .sorted { $0.updatedAt < $1.updatedAt }
     }
 
+    /// Asks Orca to show `agent`, as closely as the CLI allows, then brings
+    /// Orca's main window forward. Best effort: a failed step is skipped.
+    ///
+    /// - Terminal agent: switch to its terminal tab.
+    /// - Chat agent, or a terminal agent whose terminal is gone: open its git
+    ///   worktree. The CLI cannot focus one chat tab yet.
+    /// - Folder workspace: the CLI cannot open these yet, so only the window.
+    public func show(_ agent: WaitingAgent) async {
+        if await switchToTerminal(of: agent) == false, !agent.isInFolderWorkspace, !agent.worktreeId.isEmpty {
+            _ = try? await call(["worktree", "activate", "--worktree", "id:\(agent.worktreeId)", "--json"]) as Ignored
+        }
+        _ = try? await call(["window", "focus", "main", "--json"]) as Ignored
+    }
+
+    /// Returns true when Orca accepted the switch.
+    private func switchToTerminal(of agent: WaitingAgent) async -> Bool {
+        guard agent.kind != .chat, let paneKey = agent.paneKey else { return false }
+        let parts = paneKey.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2,
+              let list = try? await call(["terminal", "list", "--json"]) as TerminalList,
+              let terminal = list.terminals.first(where: { $0.tabId == parts[0] && $0.leafId == parts[1] })
+        else { return false }
+        return (try? await call(["terminal", "switch", "--terminal", terminal.handle, "--json"]) as Ignored) != nil
+    }
+
     // MARK: - Plumbing
 
     func call<Result: Decodable>(_ arguments: [String]) async throws -> Result {
@@ -45,6 +70,19 @@ private struct Envelope<Result: Decodable>: Decodable {
     let ok: Bool
     let result: Result?
     let error: Failure?
+}
+
+/// A result we only need to know succeeded.
+private struct Ignored: Decodable {}
+
+private struct TerminalList: Decodable {
+    struct Terminal: Decodable {
+        let handle: String
+        let tabId: String?
+        let leafId: String?
+    }
+
+    let terminals: [Terminal]
 }
 
 private struct AgentList: Decodable {
