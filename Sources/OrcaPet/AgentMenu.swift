@@ -57,7 +57,7 @@ enum AgentMenu {
             menu.addItem(item)
         }
         if let unread { menu.addItem(disabled(unread)) }
-        if listUnread { menu.addItem(disabled(BotItem.listUnreadText)) }
+        if listUnread { menu.addItem(disabled(BotItem.listUnreadText(badgeKept: !items.isEmpty))) }
     }
 
     /// What went wrong and what to do, then where the pet looked for `orca`.

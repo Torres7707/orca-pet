@@ -12,7 +12,8 @@ public final class PetModel: ObservableObject {
     /// Bots whose items the last poll could not read, by name.
     @Published public private(set) var unreadBots: [String] = []
     /// Whether the last bot read could not get `orca bot list`; `botItems`
-    /// and `unreadBots` are then from the read before.
+    /// and `unreadBots` are then from the last good read, for at most
+    /// `botListGrace` seconds after it.
     @Published public private(set) var botListUnread = false
     @Published public private(set) var isVisible = true
     /// A short message to show near the cat, or nil.
@@ -26,8 +27,16 @@ public final class PetModel: ObservableObject {
     private var isRefreshing = false
     /// Whether a bot read is out. Only one runs at a time.
     private var isReadingBots = false
-    /// Bumped when the cat goes offline, so a bot answer still on its way is dropped.
+    /// Bumped when the cat goes offline. A bot read notes it before it starts,
+    /// so an answer asked for before the cat went offline is dropped, even if
+    /// it arrives after Orca is back.
     private var botGeneration = 0
+    /// When a bot read last got `orca bot list`, or nil if none has yet.
+    private var lastBotListAt: Date?
+
+    /// Seconds the last bot items are kept while `orca bot list` keeps failing,
+    /// so a stale badge can't keep the cat awake for good.
+    static let botListGrace: TimeInterval = 60
     private var timer: PollTimer?
     private var noticeTimer: PollTimer?
     private var snoozeTimer: PollTimer?
@@ -71,6 +80,7 @@ public final class PetModel: ObservableObject {
             botItems = []
             unreadBots = []
             botListUnread = false
+            lastBotListAt = nil
             botGeneration += 1
             mood = .offline
             offlineReason = OfflineReason(error)
@@ -87,12 +97,18 @@ public final class PetModel: ObservableObject {
         // The cat went offline meanwhile: this answer is older than what it shows.
         guard generation == botGeneration else { return }
         if needs.listUnread {
-            // Keep the last badge rather than blank it for one bad answer.
             botListUnread = true
+            // Keep the last badge through a few bad answers, but not for good.
+            let fresh = lastBotListAt.map { now().timeIntervalSince($0) <= Self.botListGrace } ?? false
+            if !fresh {
+                botItems = []
+                unreadBots = []
+            }
         } else {
             botItems = needs.items
             unreadBots = needs.unreadBots
             botListUnread = false
+            lastBotListAt = now()
         }
         updateMood()
     }

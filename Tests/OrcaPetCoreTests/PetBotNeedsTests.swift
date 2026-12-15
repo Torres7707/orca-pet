@@ -5,7 +5,8 @@ import OrcaPetCore
 @MainActor
 final class PetBotNeedsTests: XCTestCase {
     /// Inside the fixture's future snooze, after its past one.
-    private let now = Date(timeIntervalSince1970: 1_797_330_000)
+    /// Moved forward by tests that need time to pass.
+    private var now = Date(timeIntervalSince1970: 1_797_330_000)
     private let noAgents = #"{"ok": true, "result": {"agents": []}}"#
     private let forge = "00000000-0000-4000-8000-0000000b0003"
 
@@ -140,6 +141,64 @@ final class PetBotNeedsTests: XCTestCase {
         inner.set("bot list", .fixture("bot-list"))
         await model.refresh()
         XCTAssertFalse(model.botListUnread)
+    }
+
+    func testABadgeKeptForAFailingBotListGoesAfterAMinute() async {
+        let inner = runner(agents: .text(noAgents), forgeItems: .fixture("bot-items-needs-you"))
+        let model = model(inner)
+        await model.refresh()
+        inner.set("bot list", .failure(OrcaError.timedOut))
+
+        now += 60
+        await model.refresh()
+        XCTAssertEqual(model.mood, .alert(agents: 0, botItems: 2), "kept for up to 60 s after the last good read")
+
+        now += 1
+        await model.refresh()
+        XCTAssertEqual(model.mood, .napping, "the old items no longer keep the cat awake")
+        XCTAssertEqual(model.botItems, [])
+        XCTAssertTrue(model.botListUnread, "the menu still says the bots could not be read")
+    }
+
+    func testABotListThatFailsFromTheStartShowsNoBadge() async {
+        let inner = runner(agents: .text(noAgents), forgeItems: .fixture("bot-items-needs-you"))
+        inner.set("bot list", .failure(OrcaError.timedOut))
+        let model = model(inner)
+        await model.refresh()
+
+        XCTAssertEqual(model.mood, .napping)
+        XCTAssertTrue(model.botListUnread)
+    }
+
+    func testTheUnreadBotListRowSaysWhetherTheBadgeIsOld() {
+        XCTAssertEqual(BotItem.listUnreadText(badgeKept: true),
+                       "读不到 bot 列表，圆标是上次的 / Couldn't read the bot list; badge may be old")
+        XCTAssertEqual(BotItem.listUnreadText(badgeKept: false), "读不到 bot 列表 / Couldn't read the bot list")
+    }
+
+    func testABotAnswerFromBeforeTheCatWentOfflineIsDroppedEvenAfterItIsBack() async {
+        let inner = runner(agents: .fixture("agent-list"), forgeItems: .fixture("bot-items-needs-you"))
+        let runner = HoldingRunner(inner, holding: "bot list")
+        let model = PetModel(client: OrcaClient(runner: runner), scheduler: FakePollScheduler(), now: { self.now })
+        let firstPoll = Task { await model.refresh() }
+        await waitUntil { runner.isHolding }
+
+        inner.set("agent list", .failure(OrcaError.timedOut))
+        await model.refresh()
+        XCTAssertEqual(model.mood, .offline)
+        // Orca is back before the old bot read answers; this poll skips the bot read.
+        inner.set("agent list", .text(noAgents))
+        await model.refresh()
+        XCTAssertEqual(model.mood, .napping)
+
+        runner.release()
+        await firstPoll.value
+        XCTAssertEqual(model.botItems, [], "the answer was asked for before the cat went offline")
+        XCTAssertEqual(model.mood, .napping)
+
+        // The next poll reads the bots afresh.
+        await model.refresh()
+        XCTAssertEqual(model.mood, .alert(agents: 0, botItems: 2))
     }
 
     private func waitUntil(_ condition: () -> Bool) async {

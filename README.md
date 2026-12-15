@@ -15,7 +15,7 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
 - 每 3 秒读一次 `orca agent list --json`。状态是 `blocked` 或 `waiting` 的 agent 算作“在等你”。
 - 没有 agent 在等：橘猫闭眼打盹。
 - 有 agent 在等：橘猫睁眼，举起写着数量的牌子并蹦跳。
-- 每次读状态时也读各个 bot 的“Needs you”事项（`orca bot list --json`，再对每个 bot 读 `orca bot item list --bot <id> --status needs-you --json`），你暂停（snooze）中的事项不算。事项数显示在牌子右上角的蓝色小圆标里，牌子上的数仍然只算 agent；只有 bot 事项时橘猫也会醒，牌子写 0、角上带圆标。某个 bot 读不到或很慢时，agent 部分照常、不等它，橘猫不变灰，菜单里会写出读不到哪个 bot；整个 bot 列表读不到时，圆标保留上一次的数，菜单里会注明。
+- 每次读状态时也读各个 bot 的“Needs you”事项（`orca bot list --json`，再对每个 bot 读 `orca bot item list --bot <id> --status needs-you --json`），你暂停（snooze）中的事项不算。事项数显示在牌子右上角的蓝色小圆标里，牌子上的数仍然只算 agent；只有 bot 事项时橘猫也会醒，牌子写 0、角上带圆标。某个 bot 读不到或很慢时，agent 部分照常、不等它，橘猫不变灰，菜单里会写出读不到哪个 bot；整个 bot 列表读不到时，圆标保留上一次的数最多 60 秒，之后消失，菜单里会注明读不到。
 - 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。这时左键点它，菜单会写出原因和下一步：
   - 找不到 `orca` 命令：把 Orca 装进“应用程序”。“查找过的位置”子菜单写出查过 `PATH` 里的几个目录，再列出固定位置（主目录写成 `~`），不列出 `PATH` 的具体内容，截图也不会带出你的环境；
   - 找到了 `orca` 但启动不了（不是可执行程序、架构不对等）：重新安装 Orca；
@@ -78,7 +78,7 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
 - Polls `orca agent list --json` every 3 seconds. Agents in state `blocked` or `waiting` count as waiting for you.
 - Nothing waiting: the cat naps.
 - Agents waiting: the cat wakes up, holds up a sign with the count and bounces.
-- Each poll also reads the bots' "Needs you" items (`orca bot list --json`, then `orca bot item list --bot <id> --status needs-you --json` per bot), leaving out items you snoozed. Their count is in a small blue badge on the sign's top-right corner; the sign itself still counts only agents. With only bot items the cat wakes too, showing 0 and the badge. If one bot can't be read or is slow, the agent part works as usual without waiting for it, the cat doesn't turn grey, and the menu names that bot. If the bot list itself can't be read, the badge keeps its last count and the menu says so.
+- Each poll also reads the bots' "Needs you" items (`orca bot list --json`, then `orca bot item list --bot <id> --status needs-you --json` per bot), leaving out items you snoozed. Their count is in a small blue badge on the sign's top-right corner; the sign itself still counts only agents. With only bot items the cat wakes too, showing 0 and the badge. If one bot can't be read or is slow, the agent part works as usual without waiting for it, the cat doesn't turn grey, and the menu names that bot. If the bot list itself can't be read, the badge keeps its last count for at most 60 s and then goes, and the menu says the list couldn't be read.
 - `orca` missing or Orca not running: the cat turns grey and its sign shows "?". Left-click it and the menu says why and what to do:
   - `orca` not found: put Orca in Applications. The "Searched paths" submenu says how many `PATH` directories it tried, then lists the fixed locations with your home directory as `~`. It never lists `PATH` itself, so a screenshot doesn't show your environment;
   - `orca` found but it won't start (not a program, wrong architecture and so on): reinstall Orca;

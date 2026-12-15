@@ -30,8 +30,13 @@ extension BotItem {
         return "读不到 \(bots.joined(separator: "、")) 的事项 / Couldn't read \(bots.joined(separator: ", "))"
     }
 
-    /// The row shown when `orca bot list` failed and the badge is from an earlier poll.
-    public static let listUnreadText = "读不到 bot 列表，圆标是上次的 / Couldn't read the bot list; badge may be old"
+    /// The row shown when `orca bot list` failed: whether the badge still
+    /// shows items from an earlier read or has gone.
+    public static func listUnreadText(badgeKept: Bool) -> String {
+        badgeKept
+            ? "读不到 bot 列表，圆标是上次的 / Couldn't read the bot list; badge may be old"
+            : "读不到 bot 列表 / Couldn't read the bot list"
+    }
 
     private static let detailWidth = 50
 }
