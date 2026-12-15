@@ -12,14 +12,56 @@ final class OfflineReasonTests: XCTestCase {
     }
 
     func testAMissingCliSaysWhereToInstallOrcaAndWhereItLooked() async {
-        let searched = ["/usr/bin/orca", "/Applications/Orca.app/Contents/Resources/bin/orca"]
-        let reason = await reason(after: .failure(OrcaError.cliNotFound(searched: searched)))
+        let search = CLISearch(
+            pathDirectories: ["/usr/bin", "/bin"],
+            locations: ["/Applications/Orca.app/Contents/Resources/bin/orca", "/opt/homebrew/bin/orca"],
+            home: "/Users/dev"
+        )
+        let reason = await reason(after: .failure(OrcaError.cliNotFound(search)))
 
         XCTAssertEqual(reason, OfflineReason(
             title: "找不到 orca 命令 / orca CLI not found",
             nextStep: "安装 Orca 到应用程序 / Put Orca in Applications",
-            searchedPaths: searched
+            searchedPaths: [
+                "PATH 里的 2 个目录 / 2 dirs on PATH",
+                "/Applications/Orca.app/Contents/Resources/bin/orca",
+                "/opt/homebrew/bin/orca",
+            ]
         ))
+    }
+
+    // The menu can end up in a screenshot: no home directory, no PATH entries.
+
+    func testSearchedPathsShowTheHomeDirectoryAsATilde() async {
+        let search = CLISearch(
+            pathDirectories: [],
+            locations: ["/Users/dev/Applications/Orca.app/Contents/Resources/bin/orca", "/Users/devil/orca", "/Users/dev"],
+            home: "/Users/dev/"
+        )
+        let reason = await reason(after: .failure(OrcaError.cliNotFound(search)))
+
+        XCTAssertEqual(reason?.searchedPaths, ["~/Applications/Orca.app/Contents/Resources/bin/orca", "/Users/devil/orca", "~"])
+    }
+
+    func testSearchedPathsCountPathEntriesOnceAndListNoneOfThem() async {
+        let search = CLISearch(
+            pathDirectories: ["/usr/bin", "/usr/local/bin", "/Users/dev/.cargo/bin", "/usr/bin", ""],
+            locations: ["/usr/local/bin/orca", "/opt/homebrew/bin/orca", "/usr/local/bin/orca"],
+            home: "/Users/dev"
+        )
+        let reason = await reason(after: .failure(OrcaError.cliNotFound(search)))
+
+        // /usr/local/bin is already a fixed location, and /usr/bin counts once.
+        XCTAssertEqual(reason?.searchedPaths, ["PATH 里的 2 个目录 / 2 dirs on PATH", "/usr/local/bin/orca", "/opt/homebrew/bin/orca"])
+    }
+
+    func testSearchedPathsStopAtEightRows() async {
+        let locations = (1...10).map { "/opt/orca\($0)/orca" }
+        let withPath = await reason(after: .failure(OrcaError.cliNotFound(CLISearch(pathDirectories: ["/usr/bin"], locations: locations, home: "/Users/dev"))))
+        let withoutPath = await reason(after: .failure(OrcaError.cliNotFound(CLISearch(pathDirectories: [], locations: locations, home: "/Users/dev"))))
+
+        XCTAssertEqual(withPath?.searchedPaths, ["PATH 里的 1 个目录 / 1 dir on PATH"] + locations.prefix(6) + ["…还有 4 个位置 / 4 more"])
+        XCTAssertEqual(withoutPath?.searchedPaths, Array(locations.prefix(7)) + ["…还有 3 个位置 / 3 more"])
     }
 
     func testAnOrcaThatCannotStartSaysToReinstallIt() async {

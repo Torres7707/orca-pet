@@ -26,7 +26,7 @@ public struct ProcessCommandRunner: CommandRunner {
         environment: [String: String] = ProcessInfo.processInfo.environment,
         extraLocations: [String]? = nil
     ) -> ProcessCommandRunner? {
-        let path = candidates(environment: environment, extraLocations: extraLocations)
+        let path = search(environment: environment, extraLocations: extraLocations).candidates
             .first(where: isProgram)
         return path.map { ProcessCommandRunner(executable: URL(fileURLWithPath: $0)) }
     }
@@ -39,13 +39,14 @@ public struct ProcessCommandRunner: CommandRunner {
             && FileManager.default.isExecutableFile(atPath: path)
     }
 
-    /// Where `locate` looks for `orca`, in order, each path once.
-    static func candidates(environment: [String: String], extraLocations: [String]?) -> [String] {
-        let pathDirectories = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
+    /// Where `locate` looks for `orca`.
+    static func search(environment: [String: String], extraLocations: [String]?) -> CLISearch {
         let home = environment["HOME"] ?? NSHomeDirectory()
-        var seen = Set<String>()
-        return (pathDirectories.map { "\($0)/orca" } + (extraLocations ?? standardLocations(home: home)))
-            .filter { seen.insert($0).inserted }
+        return CLISearch(
+            pathDirectories: (environment["PATH"] ?? "").split(separator: ":").map(String.init),
+            locations: extraLocations ?? standardLocations(home: home),
+            home: home
+        )
     }
 
     public func run(_ arguments: [String]) async throws -> Data {
@@ -157,7 +158,7 @@ public final class LocatingCommandRunner: CommandRunner, @unchecked Sendable {
             return found
         }
         guard let runner else {
-            throw OrcaError.cliNotFound(searched: ProcessCommandRunner.candidates(environment: environment, extraLocations: extraLocations))
+            throw OrcaError.cliNotFound(ProcessCommandRunner.search(environment: environment, extraLocations: extraLocations))
         }
         do {
             return try await runner.run(arguments)

@@ -16,7 +16,8 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
 - 没有 agent 在等：橘猫闭眼打盹。
 - 有 agent 在等：橘猫睁眼，举起写着数量的牌子并蹦跳。
 - 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。这时左键点它，菜单会写出原因和下一步：
-  - 找不到 `orca` 命令：把 Orca 装进“应用程序”，“查找过的位置”子菜单列出它找过的每个路径；
+  - 找不到 `orca` 命令：把 Orca 装进“应用程序”。“查找过的位置”子菜单写出查过 `PATH` 里的几个目录，再列出固定位置（主目录写成 `~`），不列出 `PATH` 的具体内容，截图也不会带出你的环境；
+  - 找到了 `orca` 但启动不了（不是可执行程序、架构不对等）：重新安装 Orca；
   - Orca 没在运行：打开 Orca；
   - Orca 报了别的错：显示 Orca 给的说明；
   - 超时、`orca` 非零退出或输出读不懂：分别建议重开 Orca、先打开 Orca、更新 Orca 或橘猫。
@@ -76,7 +77,8 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
 - Nothing waiting: the cat naps.
 - Agents waiting: the cat wakes up, holds up a sign with the count and bounces.
 - `orca` missing or Orca not running: the cat turns grey and its sign shows "?". Left-click it and the menu says why and what to do:
-  - `orca` not found: put Orca in Applications; the "Searched paths" submenu lists every path it tried;
+  - `orca` not found: put Orca in Applications. The "Searched paths" submenu says how many `PATH` directories it tried, then lists the fixed locations with your home directory as `~`. It never lists `PATH` itself, so a screenshot doesn't show your environment;
+  - `orca` found but it won't start (not a program, wrong architecture and so on): reinstall Orca;
   - Orca not running: open Orca;
   - any other Orca error: Orca's own explanation;
   - a timeout, a non-zero exit or unreadable output: reopen Orca, open Orca first, or update Orca or the pet.
