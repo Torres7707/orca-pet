@@ -1,0 +1,91 @@
+# orca-pet spec
+
+## Problem Statement
+
+The owner runs many Orca agents at once. When one stops to ask for permission or input, nothing outside Orca tells them, so the agent sits idle until the owner happens to look at Orca. They want a glanceable signal on the desktop that shows how many agents are waiting and takes them to a waiting agent in one click.
+
+## Solution
+
+A small always-on-top desktop pet for macOS: an original chubby orange tabby cat (橘猫) that sits in the bottom-right corner of the screen.
+
+- Nothing waiting: the cat naps (eyes closed, slow breathing, floating "z").
+- One or more agents waiting: the cat wakes, holds up a small sign with the count and bounces.
+- Orca unreachable or the `orca` CLI missing: the cat is greyed out and its sign shows "?".
+- Left-click: a menu lists the waiting agents. Choosing one asks Orca to show that agent.
+- Right-click: a menu with "登录时启动 / Launch at login" and "退出 / Quit".
+- Drag: moves the cat; the position is remembered across launches.
+
+The pet is read-only toward Orca. It reads status and asks Orca to show a tab. It never approves or answers prompts.
+
+## User Stories
+
+1. As the owner, I want the cat to nap when no agent is waiting, so that it stays out of my way.
+2. As the owner, I want the cat to hold up a sign with the number of waiting agents, so that I know at a glance how many need me.
+3. As the owner, I want the cat to bounce while agents are waiting, so that I notice it in my peripheral vision.
+4. As the owner, I want both `blocked` and `waiting` agents counted, so that permission prompts and input requests are both caught.
+5. As the owner, I want agents that are `working` or `done` ignored, so that the count means "needs me now".
+6. As the owner, I want the count to update within a few seconds of an agent starting or stopping to wait, so that the signal is current.
+7. As the owner, I want to left-click the cat and see the waiting agents listed by workspace and title, so that I can pick which one to handle.
+8. As the owner, I want the list to say "现在没有 agent 在等你 / No agents waiting" when nothing waits, so that a click never shows an empty menu.
+9. As the owner, I want choosing a terminal agent to switch Orca to that agent's terminal tab, so that I land on the prompt.
+10. As the owner, I want choosing a chat agent in a git worktree to open that worktree in Orca, so that I am one tab away from the chat.
+11. As the owner, I want choosing an agent in a folder workspace to at least bring Orca to the front, so that the click still does something useful.
+12. As the owner, I want Orca brought to the front after any choice, so that I don't have to find the window.
+13. As the owner, I want the cat to look different (grey, "?") when Orca or the `orca` CLI can't be reached, so that I don't mistake "broken" for "nothing waiting".
+14. As the owner, I want to drag the cat anywhere on screen, so that it doesn't cover what I'm working on.
+15. As the owner, I want the cat to come back where I left it after a restart, so that I place it once.
+16. As the owner, I want the cat to stay above other windows and on every Space, so that it is always visible.
+17. As the owner, I want the cat to not take keyboard focus or show a Dock icon, so that it never interrupts typing.
+18. As the owner, I want a launch-at-login toggle in the right-click menu, so that the pet starts with my Mac.
+19. As the owner, I want to quit from the right-click menu, so that I can turn it off without Activity Monitor.
+20. As the owner, I want to build and install the app with one script, so that I don't need Xcode project knowledge.
+21. As the owner, I want a README in Chinese and English with a screenshot, so that I know how to install and use it.
+22. As a contributor, I want the parsing and state logic tested against fixtures of real `orca` output, so that changes to Orca's JSON are caught by tests.
+
+## Implementation Decisions
+
+- **Stack**: native Swift + SwiftUI inside an AppKit borderless, non-activating floating panel. Built with Swift Package Manager; no Xcode project. Minimum macOS 13 (for `SMAppService`).
+- **Package layout**: a library `OrcaPetCore` holds all logic that can be tested without a window. The executable `OrcaPet` is the thin shell: panel, cat drawing, menus, timer.
+- **Command runner seam**: every call to the `orca` CLI goes through a `CommandRunner` protocol that takes an argument list and returns stdout bytes. The real adapter runs the `orca` binary as a subprocess; tests use a fake that returns recorded JSON and records the arguments it was given. The real adapter looks for `orca` on `PATH`, then in `/Applications/Orca.app/Contents/Resources/bin/orca` and `~/Applications/Orca.app/...`.
+- **Orca client** (`OrcaClient`, in core): 
+  - `waitingAgents()` runs `orca agent list --json`, decodes the envelope `{ ok, result: { agents: [...] } }`, keeps agents whose `state` is `blocked` or `waiting`, sorted oldest `updatedAt` first. Unknown fields are ignored; unknown states are treated as not waiting. `ok: false` or undecodable output is an error.
+  - `show(agent)` asks Orca to show an agent, best effort:
+    - Terminal agent (`kind` is not `chat`): run `orca terminal list --json`, find the terminal whose `tabId` and `leafId` match the agent's `paneKey` (`<tabId>:<leafId>`), then `orca terminal switch --terminal <handle> --json`.
+    - Chat agent, or a terminal agent whose terminal can't be found, in a git worktree (`worktreeId` not starting with `folder:`): `orca worktree activate --worktree id:<worktreeId> --json`.
+    - Folder workspace: no workspace command; the CLI cannot open folder workspaces yet.
+    - In every case, finish with `orca window focus main --json` to bring Orca to the front. A failed step does not stop later steps.
+- **Pet state** (`PetMood`, in core): `napping`, `alert(count)`, `offline`. Derived from the latest poll result: success with zero waiting → napping; success with n > 0 → alert(n); error → offline.
+- **Poller** (`PetModel`, in core, `@MainActor`, observable): refreshes every 3 seconds, never runs two refreshes at once, publishes the mood and the waiting list. It exposes `refresh()` so tests drive it without a timer.
+- **Status source**: only `orca agent list`. Bot "Needs you" items are out of scope.
+- **Alerting**: only the pet itself. No system notifications, no sound.
+- **Window**: borderless `NSPanel`, `nonactivatingPanel`, floating level, joins all Spaces, transparent background, no shadow. Default origin is the bottom-right of the main screen's visible frame with a margin. Position persists in `UserDefaults`.
+- **Mouse**: a mouse-down that moves more than a few points is a drag; otherwise left-up opens the agent menu and right-up opens the settings menu.
+- **Launch at login**: `SMAppService.mainApp` register/unregister, state shown as a checkmark. Works only when running as the packaged `.app`.
+- **Packaging**: `scripts/build-app.sh` builds release, assembles `OrcaPet.app` with an `Info.plist` (`LSUIElement` = true, so no Dock icon), and ad-hoc signs it. Unsigned distribution; the owner builds locally.
+- **Character**: an original chubby orange tabby drawn from SwiftUI shapes: round body, round head with two triangular ears, darker orange stripes on the forehead and back, cream muzzle and belly, small pink nose, a curled tail. It must not resemble any existing cartoon, mascot or brand cat (no lucky-cat raised paw, no famous-cat features). Awake, it holds a small white sign with the count in both paws.
+- **Strings**: Simplified Chinese first, English second, in one string ("退出 / Quit").
+
+## Testing Decisions
+
+- Good tests exercise behaviour through `OrcaClient`, `PetModel` and `PetMood` with a fake `CommandRunner`; they do not test private helpers or SwiftUI drawing.
+- Fixtures are recorded from real `orca agent list --json` and `orca terminal list --json` output on the owner's machine, then anonymised (IDs, paths, titles and messages replaced). They live beside the tests.
+- Seams under test:
+  1. `OrcaClient.waitingAgents()`: catches JSON shape changes and state filtering; misses subprocess problems.
+  2. `OrcaClient.show(_:)`: asserts the exact `orca` argument lists issued per agent kind; misses whether Orca actually switched tabs (checked by hand).
+  3. `PetModel.refresh()`: asserts mood and list transitions including errors; misses timer and animation.
+- The window shell, drawing and the real subprocess adapter are checked by running the app.
+- CI runs `swift build` and `swift test` on a GitHub macOS runner.
+
+## Out of Scope
+
+- Answering or approving prompts.
+- Bot "Needs you" items.
+- Agents on remote Orca hosts or environments.
+- Notifications, sound, multiple pets, themes.
+- Signed or notarised releases, Homebrew.
+- Focusing a specific chat tab (no CLI command exists yet).
+
+## Further Notes
+
+- Polling one `orca agent list` takes about 0.3 s on the owner's machine, so a 3 s interval is cheap. Orca's plugin events (`agent.status.changed`) are only available inside Orca plugins, so the pet polls.
+- If Orca later adds a command to focus a chat tab or open a folder workspace, `OrcaClient.show(_:)` is the one place to change.
