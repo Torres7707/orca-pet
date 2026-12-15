@@ -27,8 +27,16 @@ public struct ProcessCommandRunner: CommandRunner {
         extraLocations: [String]? = nil
     ) -> ProcessCommandRunner? {
         let path = candidates(environment: environment, extraLocations: extraLocations)
-            .first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+            .first(where: isProgram)
         return path.map { ProcessCommandRunner(executable: URL(fileURLWithPath: $0)) }
+    }
+
+    /// An executable file; `isExecutableFile` alone also accepts directories.
+    private static func isProgram(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue
+            && FileManager.default.isExecutableFile(atPath: path)
     }
 
     /// Where `locate` looks for `orca`, in order, each path once.
@@ -93,7 +101,7 @@ private final class RunningCall: @unchecked Sendable {
         do {
             try process.run()
         } catch {
-            resume(with: .failure(OrcaError.cliNotFound(searched: [executable.path])))
+            resume(with: .failure(OrcaError.cliUnlaunchable(path: executable.path)))
             return
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in
@@ -130,7 +138,8 @@ private final class RunningCall: @unchecked Sendable {
 }
 
 /// Looks for `orca` on every call until it finds it, so installing Orca
-/// while the pet runs brings the cat back without a restart.
+/// while the pet runs brings the cat back without a restart. An `orca` that
+/// stops starting is looked for again on the next call.
 public final class LocatingCommandRunner: CommandRunner, @unchecked Sendable {
     private let lock = NSLock()
     private var found: ProcessCommandRunner?
@@ -150,6 +159,11 @@ public final class LocatingCommandRunner: CommandRunner, @unchecked Sendable {
         guard let runner else {
             throw OrcaError.cliNotFound(searched: ProcessCommandRunner.candidates(environment: environment, extraLocations: extraLocations))
         }
-        return try await runner.run(arguments)
+        do {
+            return try await runner.run(arguments)
+        } catch OrcaError.cliUnlaunchable(let path) {
+            lock.withLock { if found?.executable.path == path { found = nil } }
+            throw OrcaError.cliUnlaunchable(path: path)
+        }
     }
 }

@@ -22,6 +22,12 @@ final class OfflineReasonTests: XCTestCase {
         ))
     }
 
+    func testAnOrcaThatCannotStartSaysToReinstallIt() async {
+        let reason = await reason(after: .failure(OrcaError.cliUnlaunchable(path: "/Applications/Orca.app/Contents/Resources/bin/orca")))
+
+        XCTAssertEqual(reason, OfflineReason(title: "orca 无法启动 / orca could not start", nextStep: "重新安装 Orca / Reinstall Orca"))
+    }
+
     func testOrcaNotRunningSaysToOpenIt() async {
         let reason = await reason(after: .fixture("error"))
 

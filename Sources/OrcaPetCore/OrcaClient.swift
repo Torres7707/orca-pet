@@ -63,6 +63,7 @@ public struct OrcaClient: Sendable {
         case OrcaError.cli(let code, let message):
             return message.oneLine(maxWidth: reasonWidth) ?? code
         case OrcaError.cliNotFound(_): return "找不到 orca 命令 / orca CLI not found"
+        case OrcaError.cliUnlaunchable: return "orca 无法启动 / orca could not start"
         case OrcaError.timedOut: return "orca 没有响应 / orca timed out"
         case OrcaError.exitStatus(let status): return "orca 退出码 \(status) / orca exited with \(status)"
         case OrcaError.unreadableOutput: return "看不懂 orca 的输出 / Unreadable orca output"

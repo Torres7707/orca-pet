@@ -27,6 +27,8 @@ extension OfflineReason {
                 nextStep: "安装 Orca 到应用程序 / Put Orca in Applications",
                 searchedPaths: searched
             )
+        case OrcaError.cliUnlaunchable:
+            self.init(title: "orca 无法启动 / orca could not start", nextStep: "重新安装 Orca / Reinstall Orca")
         case OrcaError.cli("runtime_unavailable", _):
             self.init(title: "Orca 没在运行 / Orca is not running", nextStep: "请打开 Orca / Open Orca")
         case OrcaError.cli(let code, let message):

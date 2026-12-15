@@ -67,4 +67,53 @@ final class ProcessCommandRunnerTests: XCTestCase {
             ]))
         }
     }
+
+    func testAnOrcaThatCannotStartIsNotReportedAsMissing() async throws {
+        let runner = ProcessCommandRunner(executable: try script("").deletingLastPathComponent().appendingPathComponent("no-such-orca"))
+        let broken = try script("echo never")
+        try "#!/nonexistent/interpreter\necho never\n".write(to: broken, atomically: true, encoding: .utf8)
+
+        for runner in [runner, ProcessCommandRunner(executable: broken)] {
+            do {
+                _ = try await runner.run([])
+                XCTFail("expected cliUnlaunchable")
+            } catch {
+                XCTAssertEqual(error as? OrcaError, .cliUnlaunchable(path: runner.executable.path))
+            }
+        }
+    }
+
+    func testADirectoryNamedOrcaIsNotTheCli() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("bin-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("orca"), withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+
+        XCTAssertNil(ProcessCommandRunner.locate(environment: ["PATH": directory.path, "HOME": directory.path], extraLocations: []))
+    }
+
+    func testAnOrcaThatStopsStartingIsLookedForAgain() async throws {
+        let first = FileManager.default.temporaryDirectory.appendingPathComponent("bin-\(UUID().uuidString)")
+        let second = FileManager.default.temporaryDirectory.appendingPathComponent("bin-\(UUID().uuidString)")
+        for directory in [first, second] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        }
+        let broken = first.appendingPathComponent("orca")
+        try FileManager.default.copyItem(at: try script("echo first"), to: broken)
+        try FileManager.default.copyItem(at: try script("echo second"), to: second.appendingPathComponent("orca"))
+        let runner = LocatingCommandRunner(environment: ["PATH": "\(first.path):\(second.path)", "HOME": first.path], extraLocations: [])
+        _ = try await runner.run([])
+
+        // Orca moved away after the pet found it.
+        try FileManager.default.removeItem(at: broken)
+        do {
+            _ = try await runner.run([])
+            XCTFail("expected cliUnlaunchable")
+        } catch {
+            XCTAssertEqual(error as? OrcaError, .cliUnlaunchable(path: broken.path))
+        }
+
+        let output = try await runner.run([])
+        XCTAssertEqual(String(decoding: output, as: UTF8.self), "second\n")
+    }
 }
