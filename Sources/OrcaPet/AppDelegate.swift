@@ -53,13 +53,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .dropFirst()
             .map { $0 != nil }
             .removeDuplicates()
-            .sink { [weak panel, weak snoozeItem] snoozed in
+            .sink { [weak panel, weak model, weak snoozeItem] snoozed in
+                guard let panel, let model else { return }
                 if snoozed {
-                    panel?.orderOut(nil)
+                    panel.orderOut(nil)
                     snoozeItem?.show()
                 } else {
                     snoozeItem?.hide()
-                    panel?.orderFrontRegardless()
+                    panel.orderFrontRegardless()
+                    // Don't wait for an occlusion notification that may not
+                    // come; a stale `false` would leave the cat frozen.
+                    model.setVisible(panel.occlusionState.contains(.visible))
                 }
             }
 

@@ -112,6 +112,32 @@ final class PetSnoozeTests: XCTestCase {
         XCTAssertEqual(runner.received.count, 0)
     }
 
+    func testStoppingWhileSnoozedKeepsTheEndTimerSoTheCatComesBack() async {
+        let runner = FakeRunner()
+        let scheduler = FakePollScheduler()
+        let model = PetModel(client: OrcaClient(runner: runner), scheduler: scheduler)
+        model.start()
+        await waitUntil { runner.received.count >= 1 }
+        model.snooze(for: 30 * 60)
+
+        model.stop()
+        XCTAssertEqual(scheduler.liveIntervals, [1800], "the end-of-snooze timer still runs")
+        scheduler.fire()
+        await waitUntil { !model.isSnoozed }
+
+        XCTAssertFalse(model.isSnoozed)
+    }
+
+    func testSnoozingAgainReplacesTheEarlierEndTimer() {
+        let scheduler = FakePollScheduler()
+        let model = PetModel(client: OrcaClient(runner: FakeRunner()), scheduler: scheduler)
+
+        model.snooze(for: 30 * 60)
+        model.snooze(for: 60 * 60)
+
+        XCTAssertEqual(scheduler.liveIntervals, [3600])
+    }
+
     /// Lets tasks started by timer ticks run.
     private func settle() async {
         for _ in 0..<10 { await Task.yield() }

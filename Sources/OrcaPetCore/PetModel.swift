@@ -95,6 +95,7 @@ public final class PetModel: ObservableObject {
     /// replaces the earlier snooze.
     public func snooze(for duration: TimeInterval) {
         stop()
+        snoozeTimer?.cancel()
         snoozedUntil = now().addingTimeInterval(duration)
         snoozeTimer = scheduler.every(duration) { [weak self] in
             Task { await self?.resume() }
@@ -139,11 +140,10 @@ public final class PetModel: ObservableObject {
         }
     }
 
-    /// Cancels the poll timer and any end-of-snooze timer.
+    /// Cancels the poll timer. A snooze keeps its end timer, so the cat is
+    /// never left hidden with nothing to bring it back.
     public func stop() {
         timer?.cancel()
         timer = nil
-        snoozeTimer?.cancel()
-        snoozeTimer = nil
     }
 }
