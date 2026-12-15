@@ -55,9 +55,13 @@ public struct OrcaClient: Sendable {
 
     private struct TerminalGone: Error {}
 
+    /// Widest reason in the notice, in columns: about two lines of the bubble.
+    private static let reasonWidth = 100
+
     private static func reason(for error: Error) -> String {
         switch error {
-        case OrcaError.cli(let code, let message): return message.isEmpty ? code : message
+        case OrcaError.cli(let code, let message):
+            return message.oneLine(maxWidth: reasonWidth) ?? code
         case OrcaError.cliNotFound: return "找不到 orca 命令 / orca CLI not found"
         case OrcaError.timedOut: return "orca 没有响应 / orca timed out"
         case OrcaError.exitStatus(let status): return "orca 退出码 \(status) / orca exited with \(status)"
@@ -80,7 +84,7 @@ public struct OrcaClient: Sendable {
         if envelope.ok, let result = envelope.result {
             return result
         }
-        throw OrcaError.cli(code: envelope.error?.code ?? "unknown", message: envelope.error?.message ?? "")
+        throw OrcaError.cli(code: envelope.error?.code ?? "unknown", message: envelope.error?.readableMessage ?? "")
     }
 }
 
@@ -88,8 +92,23 @@ public struct OrcaClient: Sendable {
 
 private struct Envelope<Result: Decodable>: Decodable {
     struct Failure: Decodable {
+        struct Details: Decodable {
+            let nextSteps: [String]?
+        }
+
         let code: String?
         let message: String?
+        let data: Details?
+
+        /// Orca often repeats the code as the message and puts the
+        /// explanation in `data.nextSteps`; prefer that explanation then.
+        var readableMessage: String? {
+            let message = message ?? ""
+            guard message.isEmpty || message == code, let next = data?.nextSteps?.first, !next.isEmpty else {
+                return message
+            }
+            return next
+        }
     }
 
     let ok: Bool

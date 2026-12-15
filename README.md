@@ -16,7 +16,7 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
 - 没有 agent 在等：橘猫闭眼打盹。
 - 有 agent 在等：橘猫睁眼，举起写着数量的牌子并蹦跳。
 - 找不到 `orca` 命令或 Orca 没开：橘猫变灰，牌子上是“?”。
-- **左键点击**：列出在等你的 agent。每行开头标明在等什么（“权限”是等你批准，“输入”是等你回复），然后是“仓库 / 工作区 · 标题”。下面一行小字先写点击后会怎样（“→ 终端标签”“→ worktree，再点聊天”“→ 只打开 Orca”），再写它最后说的话（超过约 50 个英文字母宽度会截断，中文约 25 个字，悬停可看全文）。两个 agent 的仓库、工作区和标题都相同时，行尾会加上会话 ID 的前几位（如 `#a1b2c3`）来区分。选中一个后：
+- **左键点击**：列出在等你的 agent。每行开头标明在等什么（“权限”是等你批准，“输入”是等你回复），然后是“仓库 / 工作区 · 标题”。下面一行小字先写点击后会怎样（“→ 终端”“→ worktree，再点聊天”“→ 只开 Orca”），再写它最后说的话；这一行合起来最多约 50 个英文字母宽（中文约 25 个字），超出的部分截断，悬停可看全文。两个 agent 的仓库、工作区和标题都相同时，行尾会加上会话 ID 的前几位（如 `#a1b2c3`）来区分。选中一个后：
   - 终端 agent：切到它所在的终端标签页；
   - git worktree 里的聊天 agent：打开那个 worktree；
   - 文件夹工作区里的 agent：只把 Orca 窗口带到前面。
@@ -71,7 +71,7 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
 - Nothing waiting: the cat naps.
 - Agents waiting: the cat wakes up, holds up a sign with the count and bounces.
 - `orca` missing or Orca not running: the cat turns grey and its sign shows "?".
-- **Left-click**: lists the waiting agents. Each row starts with what it waits for ("Permission" for an approval, "Input" for a reply), then "repo / workspace · title". The small line below first says what a click does ("→ Terminal tab", "→ Worktree, then chat", "→ Just opens Orca"), then the agent's last message (cut at about 50 Latin letters wide, about 25 Chinese characters; hover for all of it). When two agents share repo, workspace and title, the row ends with the start of the session ID (such as `#a1b2c3`) to tell them apart. Choosing one:
+- **Left-click**: lists the waiting agents. Each row starts with what it waits for ("Permission" for an approval, "Input" for a reply), then "repo / workspace · title". The small line below first says what a click does ("→ Terminal", "→ worktree, then chat", "→ Orca only"), then the agent's last message. The whole line is cut at about 50 Latin letters wide (about 25 Chinese characters); hover for all of it. When two agents share repo, workspace and title, the row ends with the start of the session ID (such as `#a1b2c3`) to tell them apart. Choosing one:
   - terminal agent: switches Orca to its terminal tab;
   - chat agent in a git worktree: opens that worktree;
   - agent in a folder workspace: only brings Orca forward.

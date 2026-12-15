@@ -14,8 +14,7 @@ enum AgentMenu {
             let agent = entry.agent
             let item = ClosureMenuItem(title: entry.title) { onChoose(agent) }
             // What a click does, then why the agent waits.
-            let detail = [entry.hint, entry.reason].compactMap { $0 }.joined(separator: " · ")
-            item.attributedTitle = twoLineTitle(entry.title, detail)
+            item.attributedTitle = twoLineTitle(entry.title, entry.detail)
             item.toolTip = agent.lastAssistantMessage
             menu.addItem(item)
         }
