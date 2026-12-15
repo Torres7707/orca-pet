@@ -21,7 +21,7 @@ An orange tabby desktop pet for macOS that tells you which Orca agents are waiti
   - git worktree 里的聊天 agent：打开那个 worktree；
   - 文件夹工作区里的 agent：只把 Orca 窗口带到前面。
   - 最后都会把 Orca 主窗口带到前面。
-- **右键点击**：“登录时启动”开关和“退出”。
+- **右键点击**：“登录时启动”开关、“暂停 30 分钟”、“暂停 1 小时”和“退出”。暂停期间橘猫隐藏、不再轮询，菜单栏会出现一个小图标，显示剩余时间和“恢复”。重启应用后不再暂停。
 - **拖动**：把橘猫拖到任意位置，下次启动还在那里。
 
 它对 Orca 只读：只读状态、请 Orca 显示某个标签页，从不替你批准或回复任何 agent。
@@ -75,7 +75,7 @@ scripts/snapshot.sh               # 重新生成 docs/images 下的橘猫图片
   - chat agent in a git worktree: opens that worktree;
   - agent in a folder workspace: only brings Orca forward.
   - Every choice ends by bringing Orca's main window to the front.
-- **Right-click**: "Launch at login" toggle and "Quit".
+- **Right-click**: "Launch at login" toggle, "Snooze 30 min", "Snooze 1 hour" and "Quit". While snoozed the cat is hidden and stops polling; a small menu bar icon shows the time left and "Resume". Restarting the app ends the snooze.
 - **Drag**: move the cat anywhere; it stays there across launches.
 
 It is read-only toward Orca. It reads status and asks Orca to show a tab. It never approves or answers an agent for you.

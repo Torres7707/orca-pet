@@ -12,7 +12,8 @@ A small always-on-top desktop pet for macOS: an original chubby orange tabby cat
 - One or more agents waiting: the cat wakes, holds up a small sign with the count and bounces.
 - Orca unreachable or the `orca` CLI missing: the cat is greyed out and its sign shows "?".
 - Left-click: a menu lists the waiting agents. Choosing one asks Orca to show that agent.
-- Right-click: a menu with "登录时启动 / Launch at login" and "退出 / Quit".
+- Right-click: a menu with "登录时启动 / Launch at login", "暂停 30 分钟 / Snooze 30 min", "暂停 1 小时 / Snooze 1 hour" and "退出 / Quit".
+- Snoozed: the cat is hidden and a small menu bar item shows the time left and "恢复 / Resume" until the snooze ends.
 - Drag: moves the cat; the position is remembered across launches.
 
 The pet is read-only toward Orca. It reads status and asks Orca to show a tab. It never approves or answers prompts.
@@ -41,6 +42,8 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
 20. As the owner, I want to build and install the app with one script, so that I don't need Xcode project knowledge.
 21. As the owner, I want a README in Chinese and English with a screenshot, so that I know how to install and use it.
 22. As a contributor, I want the parsing and state logic tested against fixtures of real `orca` output, so that changes to Orca's JSON are caught by tests.
+23. As the owner, I want to snooze the cat for 30 minutes or an hour from the right-click menu, so that it leaves me alone while I focus without my having to quit and relaunch it.
+24. As the owner, I want a menu bar item with the time left and Resume while the cat is snoozed, so that I can bring it back early.
 
 ## Implementation Decisions
 
@@ -59,6 +62,7 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
 - **Poller** (`PetModel`, in core, `@MainActor`, observable): refreshes every 3 seconds, never runs two refreshes at once, publishes the mood and the waiting list. It exposes `refresh()` so tests drive it without a timer.
 - **Animation rate** (`PetModel.frameInterval`, in core): the cat redraws 30 times a second while alerting and 4 times a second while napping or offline. While the panel's occlusion state says it is not visible (another Space, covered by a full-screen app, screen locked), `frameInterval` is nil and the animation pauses. The drawing is a function of the clock, so it resumes in place.
 - **Poll rate** (`PetModel.pollInterval`): 3 s normally, 30 s while the screens sleep or the user session is inactive (locked, or another user has the console). The app reads the session state at launch from `CGSessionCopyCurrentDictionary()` (`PowerState(sessionInfo:)`), so a login item started on the lock screen polls slowly from the start, and then forwards the four `NSWorkspace` sleep/session notifications to `PetModel.handle(_:)`. Fast polling resumes only when both screens and session are back, and resuming polls at once. The timer is armed through a `PollScheduler` seam: a run-loop `Timer` in the app, a fake in tests.
+- **Snooze** (`PetModel.snooze(for:)`, `resume()`): snoozing hides the panel, sets `frameInterval` to nil, cancels the poll timer and arms an end-of-snooze timer through the same `PollScheduler`, cancelled when the snooze ends; `refresh()` does nothing while snoozed. `stop()` cancels only the poll timer, so a snoozed cat always has its end timer. The snooze ends when that timer fires, from "恢复 / Resume", or on any sleep/session event that arrives after the end time (a run-loop timer can fire late after the Mac sleeps). Ending it re-arms polling at the current `pollInterval`, polls at once and shows the cat where it was; the app then re-reads the panel's occlusion state instead of waiting for a notification, so the animation restarts. While snoozed, an `NSStatusItem` (a `moon.zzz` symbol) is in the menu bar; its menu shows `PetModel.snoozeTimeLeftText` ("还剩 N 分钟 / N min left", whole minutes rounded up, refreshed each time the menu opens) and Resume. The snooze lives only in memory and does not survive a restart. `PetModel` takes a `now` clock so tests control time.
 - **Status source**: only `orca agent list`. Bot "Needs you" items are out of scope.
 - **Alerting**: only the pet itself. No system notifications, no sound.
 - **Window**: borderless `NSPanel`, `nonactivatingPanel`, floating level, joins all Spaces, transparent background, no shadow. Default origin is the bottom-right of the main screen's visible frame with a margin. Position persists in `UserDefaults`.
@@ -78,7 +82,8 @@ The pet is read-only toward Orca. It reads status and asks Orca to show a tab. I
   3. `PetModel.refresh()`: asserts mood and list transitions including errors; misses timer and animation.
   4. `PetModel.frameInterval`, and the timer `PetModel` arms through a fake `PollScheduler`: assert the redraw rate per mood and visibility, and the poll interval at launch and after each sleep/session event; miss whether AppKit delivers the occlusion and sleep notifications (checked by hand).
   5. `PowerState(sessionInfo:)`: reads the lock and on-console flags from dictionaries shaped like `CGSessionCopyCurrentDictionary()`; misses whether macOS still uses those keys.
-  6. `WaitingAgent.menuEntries(for:)`: asserts row titles, twin disambiguation and reason truncation; misses how NSMenu lays out the two-line rows (checked by hand).
+  6. `PetModel.snooze(for:)` and `resume()`, with a fake `PollScheduler` and a fake clock: assert no redraw, no poll timer and no polls while snoozed, the end by timer, by Resume and by a late wake, and the time-left text; miss whether the panel hides and the menu bar item appears (checked by hand).
+  7. `WaitingAgent.menuEntries(for:)`: asserts row titles, twin disambiguation and reason truncation; misses how NSMenu lays out the two-line rows (checked by hand).
 - The window shell, drawing and the real subprocess adapter are checked by running the app.
 - CI runs `swift build` and `swift test` on a GitHub macOS runner.
 

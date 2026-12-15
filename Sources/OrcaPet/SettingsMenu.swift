@@ -1,10 +1,10 @@
 import AppKit
 import ServiceManagement
 
-/// The right-click menu: launch at login and quit.
+/// The right-click menu: launch at login, snooze and quit.
 @MainActor
 enum SettingsMenu {
-    static func make() -> NSMenu {
+    static func make(onSnooze: @escaping (TimeInterval) -> Void) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
@@ -21,6 +21,9 @@ enum SettingsMenu {
             }
         }
         menu.addItem(login)
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(title: "暂停 30 分钟 / Snooze 30 min") { onSnooze(30 * 60) })
+        menu.addItem(ClosureMenuItem(title: "暂停 1 小时 / Snooze 1 hour") { onSnooze(60 * 60) })
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(title: "退出 / Quit") { NSApp.terminate(nil) })
         return menu
